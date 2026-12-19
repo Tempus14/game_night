@@ -1,0 +1,188 @@
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from game_night.models import AppState, GameResult, Team
+from game_night.storage import load_state, save_state
+
+
+APP_PATH = Path(__file__).parent.parent / "app.py"
+TEAMS = [
+    Team(id="a", name="Alpha"),
+    Team(id="b", name="Beta"),
+    Team(id="c", name="Gamma"),
+]
+
+
+@pytest.fixture(autouse=True)
+def _saved_teams(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    save_state(AppState(teams=TEAMS))
+
+
+def _open(view: str) -> AppTest:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+    return _switch(app, view)
+
+
+def _switch(app: AppTest, view: str) -> AppTest:
+    app.radio(key="selected_view").set_value(view).run()
+    assert not app.exception
+    assert not app.warning
+    return app
+
+
+def _click(app: AppTest, label: str) -> AppTest:
+    next(button for button in app.button if button.label == label).click()
+    app.run()
+    assert not app.exception
+    return app
+
+
+def _save_simple_game(app: AppTest, name: str) -> None:
+    app.text_input(key="simple_game_name").set_value(name)
+
+    for points, team in enumerate(TEAMS):
+        app.number_input(key=f"simple_points_{team.id}").set_value(points)
+
+    _click(app, "Save result")
+
+
+def _enter_cut(app: AppTest, team_id: str, part_a: float, part_b: float) -> None:
+    app.number_input(key=f"cutting_1_{team_id}_a").set_value(part_a)
+    app.number_input(key=f"cutting_1_{team_id}_b").set_value(part_b)
+
+
+@pytest.mark.parametrize(
+    ("view", "name_key", "input_key", "value"),
+    [
+        ("simple_game", "simple_game_name", "simple_points_a", 7),
+        (
+            "multi_round_game",
+            "multi_round_game_name",
+            "multi_round_points_2_a",
+            7,
+        ),
+        ("cutting_game", "cutting_game_name", "cutting_2_a_a", 48.5),
+    ],
+)
+def test_inputs_survive_switching_views(view, name_key, input_key, value) -> None:
+    app = _open(view)
+    app.text_input(key=name_key).set_value("Quiz")
+    app.number_input(key=input_key).set_value(value)
+    app.run()
+
+    _switch(app, "scoreboard")
+    _switch(app, "history")
+    _switch(app, view)
+    app.run()
+
+    assert app.text_input(key=name_key).value == "Quiz"
+    assert app.number_input(key=input_key).value == value
+
+
+def test_inputs_survive_switching_language() -> None:
+    app = _open("multi_round_game")
+    app.number_input(key="multi_round_round_count").set_value(5).run()
+    app.number_input(key="multi_round_points_5_a").set_value(7).run()
+
+    app.radio(key="locale").set_value("de").run()
+
+    assert app.number_input(key="multi_round_round_count").value == 5
+    assert app.number_input(key="multi_round_points_5_a").value == 7
+
+
+def test_input_mode_survives_switching_language() -> None:
+    app = _open("multi_round_game")
+    app.radio(key="multi_round_input_mode").set_value("rank").run()
+    app.number_input(key="multi_round_rank_a").set_value(3).run()
+
+    app.radio(key="locale").set_value("de").run()
+
+    assert app.radio(key="multi_round_input_mode").value == "rank"
+    assert app.number_input(key="multi_round_rank_a").value == 3
+
+
+def test_inputs_are_cleared_after_saving() -> None:
+    app = _open("simple_game")
+    _save_simple_game(app, "Darts")
+    assert app.radio(key="selected_view").value == "scoreboard"
+
+    _switch(app, "simple_game")
+
+    assert app.text_input(key="simple_game_name").value == ""
+    assert app.number_input(key="simple_points_c").value == 0
+
+
+def test_reducing_rounds_keeps_a_valid_active_round() -> None:
+    app = _open("multi_round_game")
+    app.radio(key="multi_round_active_round").set_value(3).run()
+    app.number_input(key="multi_round_round_count").set_value(2).run()
+
+    assert not app.exception
+    assert app.radio(key="multi_round_active_round").value == 2
+
+
+def test_kept_rank_stays_valid_after_a_team_was_removed() -> None:
+    app = _open("simple_game")
+    app.radio(key="simple_input_mode").set_value("rank").run()
+    app.number_input(key="simple_rank_a").set_value(3).run()
+    _switch(app, "teams")
+    app.button(key="remove_c").click().run()
+
+    _switch(app, "simple_game")
+
+    assert app.number_input(key="simple_rank_a").value == 2
+
+
+def test_two_windows_do_not_overwrite_each_other() -> None:
+    first = _open("simple_game")
+    second = _open("simple_game")
+
+    _save_simple_game(first, "Darts")
+    _save_simple_game(second, "Quiz")
+
+    assert [game.name for game in load_state().games] == ["Darts", "Quiz"]
+
+
+def test_scoreboard_shows_results_from_another_window() -> None:
+    screen = _open("scoreboard")
+    _save_simple_game(_open("simple_game"), "Darts")
+
+    screen.run()
+
+    assert any("2 points" in item.value for item in screen.markdown)
+
+
+def test_team_is_not_removed_after_another_window_saved_a_game() -> None:
+    app = _open("teams")
+    ranking = {"a": 1, "b": 2, "c": 3}
+    game = GameResult.create("Darts", "simple", ranking, {"a": 2, "b": 1, "c": 0})
+    save_state(AppState(teams=TEAMS, games=[game]))
+
+    app.button(key="remove_c").click().run()
+
+    assert load_state().teams == TEAMS
+
+
+def test_cutting_game_is_not_saved_while_weights_are_missing() -> None:
+    app = _open("cutting_game")
+    app.number_input(key="cutting_round_count").set_value(1).run()
+    _enter_cut(app, "a", 48, 52)
+    _enter_cut(app, "b", 45, 55)
+
+    _click(app, "End Game and Save Result")
+
+    assert [error.value for error in app.error] == [
+        "Round 1 needs both part weights for every team before saving."
+    ]
+    assert load_state().games == []
+
+    _enter_cut(app, "c", 30, 70)
+    _click(app, "End Game and Save Result")
+
+    game = load_state().games[0]
+    assert game.name == "Cutting Challenge"
+    assert game.ranking == {"a": 1, "b": 2, "c": 3}
+    assert game.details["cutting_rounds"][0]["object"] == "Object 1"

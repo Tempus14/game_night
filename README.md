@@ -19,6 +19,15 @@ streamlit run app.py
 The app stores its state in `data/state.json` and writes timestamped backups to
 `data/backups/` after saves.
 
+Several browser windows can be open at once, for example a laptop for input and
+a large screen that shows the scoreboard. The scoreboard refreshes by itself.
+
+## Test
+
+```powershell
+pytest
+```
+
 ## Theme
 
 Change app colors in `.streamlit/config.toml`. The custom scoreboard CSS uses

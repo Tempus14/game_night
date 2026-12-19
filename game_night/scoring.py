@@ -184,7 +184,20 @@ def cutting_penalty(part_a_weight: float, part_b_weight: float) -> float:
     if larger <= 0:
         return 0.0
 
-    return 1 - (smaller / larger)
+    # Equal ratios such as 1:3 and 1.1:3.3 differ in the last float digits.
+    # Without rounding they would not be recognized as a tie.
+    return round(1 - (smaller / larger), 12)
+
+
+def complete_cutting_weights(
+    round_weights: dict[str, tuple[float | None, float | None]],
+) -> dict[str, tuple[float, float]]:
+    """Return only the teams that have both part weights entered."""
+    return {
+        team_id: (part_a, part_b)
+        for team_id, (part_a, part_b) in round_weights.items()
+        if part_a and part_b and part_a > 0 and part_b > 0
+    }
 
 
 def cutting_round_penalties(

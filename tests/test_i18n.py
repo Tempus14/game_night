@@ -21,7 +21,7 @@ def test_translation_falls_back_to_english_for_unknown_locale() -> None:
 
 def test_translation_formats_values() -> None:
     assert t("de", "validation.rank_range", team_count=4) == (
-        "Ränge müssen zwischen 1 und 4 liegen."
+        "Platzierungen müssen zwischen 1 und 4 liegen."
     )
 
 

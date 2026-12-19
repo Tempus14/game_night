@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from html import escape
 
@@ -12,7 +13,7 @@ from game_night.scoring import (
     TieBreakValidationError,
     award_points,
     build_scoreboard,
-    cutting_penalty,
+    complete_cutting_weights,
     cutting_round_penalties,
     cutting_round_winner_points,
     ranking_from_scores,
@@ -22,7 +23,7 @@ from game_night.scoring import (
     tied_rank_groups,
     validate_competition_ranking,
 )
-from game_night.storage import load_state, save_state, write_backup
+from game_night.storage import load_state, update_state, write_backup
 from game_night.theme import TEAM_COLORS
 
 
@@ -43,6 +44,21 @@ LEGACY_PAGE_IDS = {
     "Add Cutting Game": "cutting_game",
     "Game History": "history",
 }
+# Widget key prefix of the inputs that belong to each game view.
+DRAFT_KEY_PREFIXES = {
+    "simple_game": "simple_",
+    "multi_round_game": "multi_round_",
+    "cutting_game": "cutting_",
+}
+SCOREBOARD_REFRESH_SECONDS = 3
+
+
+class StateChangeError(Exception):
+    """A change that does not fit the latest saved state."""
+
+    def __init__(self, message_key: str) -> None:
+        self.message_key = message_key
+        super().__init__(message_key)
 
 
 def run_app() -> None:
@@ -51,7 +67,6 @@ def run_app() -> None:
         layout="wide",
     )
     _apply_styles()
-    _ensure_state()
     _apply_pending_navigation()
     _normalize_selected_view()
 
@@ -73,19 +88,29 @@ def run_app() -> None:
         format_func=str.upper,
         horizontal=True,
     )
+    _discard_finished_drafts()
+    _keep_drafts(page)
 
     if page == "scoreboard":
-        render_scoreboard(st.session_state.app_state)
+        render_live_scoreboard()
     elif page == "teams":
-        render_teams(st.session_state.app_state)
+        render_teams(load_state())
     elif page == "simple_game":
-        render_add_simple_game_result(st.session_state.app_state)
+        render_add_simple_game_result(load_state())
     elif page == "multi_round_game":
-        render_add_multi_round_game_result(st.session_state.app_state)
+        render_add_multi_round_game_result(load_state())
     elif page == "cutting_game":
-        render_add_cutting_game_result(st.session_state.app_state)
+        render_add_cutting_game_result(load_state())
     else:
-        render_game_history(st.session_state.app_state)
+        render_game_history(load_state())
+
+    st.session_state["_rendered_view"] = (page, _locale())
+
+
+@st.fragment(run_every=SCOREBOARD_REFRESH_SECONDS)
+def render_live_scoreboard() -> None:
+    """Keep a scoreboard on a second screen up to date."""
+    render_scoreboard(load_state())
 
 
 def render_scoreboard(state: AppState) -> None:
@@ -156,7 +181,7 @@ def render_teams(state: AppState) -> None:
         submitted = st.form_submit_button(_text("teams.add"))
 
     if submitted:
-        _add_team(state, name, color)
+        _add_team(name, color)
 
     st.subheader(_text("teams.configured"))
 
@@ -179,7 +204,7 @@ def render_teams(state: AppState) -> None:
             _text("teams.remove"),
             key=f"remove_{team.id}",
         ):
-            _remove_team(state, team.id)
+            _remove_team(team.id)
             st.rerun()
 
     st.divider()
@@ -187,7 +212,7 @@ def render_teams(state: AppState) -> None:
     st.caption(_text("teams.reset_caption"))
 
     if st.button(_text("teams.reset_button")):
-        _reset_session_dialog(state)
+        _reset_session_dialog()
 
 
 def render_add_simple_game_result(state: AppState) -> None:
@@ -217,15 +242,19 @@ def render_add_simple_game_result(state: AppState) -> None:
         else:
             st.caption(_text("game.tie_pattern_caption"))
 
-        with st.form("direct_ranking_game"):
-            game_name = st.text_input(_text("game.name"))
+        # Not an st.form: its inputs would be lost when switching views.
+        with st.container(border=True):
+            game_name = st.text_input(
+                _text("game.name"),
+                key="simple_game_name",
+            )
 
             if input_mode == "rank":
                 inputs = _ranking_inputs(state, "simple_rank")
             else:
                 inputs = _point_inputs(state, "simple_points")
 
-            submitted = st.form_submit_button(_text("game.save_result"))
+            submitted = st.button(_text("game.save_result"))
 
         if submitted:
             _save_simple_game(
@@ -258,7 +287,7 @@ def render_add_multi_round_game_result(state: AppState) -> None:
             _text("game.input_mode"),
             ["points", "rank"],
             horizontal=True,
-            key="round_input_mode",
+            key="multi_round_input_mode",
             format_func=_input_mode_label,
         )
         point_direction = "score"
@@ -269,22 +298,9 @@ def render_add_multi_round_game_result(state: AppState) -> None:
             )
             st.caption(_point_mode_caption(point_direction))
 
-        round_count = st.number_input(
+        round_count, active_round = _round_selection(
             _text("game.rounds"),
-            min_value=1,
-            max_value=20,
-            value=3,
-            step=1,
-        )
-        active_round = st.radio(
-            _text("game.current_round"),
-            list(range(1, int(round_count) + 1)),
-            horizontal=True,
-            format_func=lambda number: _text(
-                "game.round_label",
-                number=number,
-            ),
-            key="multi_round_active_round",
+            "multi_round",
         )
         st.markdown(f"**{_text('game.round_inputs')}**")
 
@@ -292,8 +308,8 @@ def render_add_multi_round_game_result(state: AppState) -> None:
             rounds = _round_point_inputs(
                 state,
                 "multi_round_points",
-                int(round_count),
-                int(active_round),
+                round_count,
+                active_round,
             )
             inputs = {
                 "rounds": rounds,
@@ -331,29 +347,18 @@ def render_add_cutting_game_result(state: AppState) -> None:
     with input_column:
         game_name = st.text_input(
             _text("game.name"),
-            value=_text("cutting.default_name"),
-        )
-        round_count = st.number_input(
+            placeholder=_text("cutting.default_name"),
+            key="cutting_game_name",
+        ).strip() or _text("cutting.default_name")
+        round_count, active_round = _round_selection(
             _text("cutting.objects_rounds"),
-            min_value=1,
-            max_value=20,
-            value=3,
-            step=1,
-        )
-        active_round = st.radio(
-            _text("game.current_round"),
-            list(range(1, int(round_count) + 1)),
-            horizontal=True,
-            format_func=lambda number: _text(
-                "game.round_label",
-                number=number,
-            ),
+            "cutting",
         )
         st.markdown(f"**{_text('game.round_inputs')}**")
         cutting_rounds = _cutting_round_inputs(
             state,
-            int(round_count),
-            int(active_round),
+            round_count,
+            active_round,
         )
         round_points = _cutting_round_points(cutting_rounds, len(state.teams))
         game_points = sum_round_scores(
@@ -376,13 +381,42 @@ def render_add_cutting_game_result(state: AppState) -> None:
         st.subheader(_text("cutting.live_performance"))
         render_cutting_round_visual(
             state,
-            cutting_rounds[int(active_round) - 1],
-            round_points[int(active_round) - 1],
-            int(active_round),
+            cutting_rounds[active_round - 1],
+            round_points[active_round - 1],
+            active_round,
         )
 
         with st.expander(_text("cutting.game_totals"), expanded=False):
             render_cutting_game_totals(state, game_points, ranking)
+
+
+def _round_selection(label: str, key_prefix: str) -> tuple[int, int]:
+    count_key = f"{key_prefix}_round_count"
+    active_key = f"{key_prefix}_active_round"
+    st.session_state.setdefault(count_key, 3)
+
+    round_count = int(
+        st.number_input(
+            label,
+            min_value=1,
+            max_value=20,
+            step=1,
+            key=count_key,
+        )
+    )
+
+    if st.session_state.get(active_key, 1) > round_count:
+        st.session_state[active_key] = round_count
+
+    active_round = st.radio(
+        _text("game.current_round"),
+        list(range(1, round_count + 1)),
+        horizontal=True,
+        format_func=lambda number: _text("game.round_label", number=number),
+        key=active_key,
+    )
+
+    return round_count, int(active_round)
 
 
 def _cutting_round_inputs(
@@ -399,11 +433,12 @@ def _cutting_round_inputs(
             _text("game.round_label", number=index),
             expanded=expanded,
         ):
+            default_name = _text("cutting.object_default", number=index)
             object_name = st.text_input(
                 _text("cutting.object"),
-                value=_text("cutting.object_default", number=index),
+                placeholder=default_name,
                 key=f"cutting_object_{index}",
-            )
+            ).strip() or default_name
             weights = {}
 
             for team in state.teams:
@@ -412,7 +447,7 @@ def _cutting_round_inputs(
                 part_a = columns[0].number_input(
                     _text("cutting.part_a_weight"),
                     min_value=0.0,
-                    value=1.0,
+                    value=None,
                     step=0.1,
                     format="%g",
                     key=f"cutting_{index}_{team.id}_a",
@@ -420,14 +455,14 @@ def _cutting_round_inputs(
                 part_b = columns[1].number_input(
                     _text("cutting.part_b_weight"),
                     min_value=0.0,
-                    value=1.0,
+                    value=None,
                     step=0.1,
                     format="%g",
                     key=f"cutting_{index}_{team.id}_b",
                 )
-                weights[team.id] = (float(part_a), float(part_b))
+                weights[team.id] = (part_a, part_b)
 
-            rounds.append({"object": object_name.strip(), "weights": weights})
+            rounds.append({"object": object_name, "weights": weights})
 
     return rounds
 
@@ -445,7 +480,12 @@ def _cutting_round_points(
             round_points.append({})
             continue
 
-        round_points.append(cutting_round_winner_points(weights, team_count))
+        round_points.append(
+            cutting_round_winner_points(
+                complete_cutting_weights(weights),
+                team_count,
+            )
+        )
 
     return round_points
 
@@ -474,11 +514,14 @@ def render_cutting_round_visual(
             object_name=object_name,
         )
     )
-    penalties = cutting_round_penalties(weights)
+    penalties = cutting_round_penalties(complete_cutting_weights(weights))
     ranking = ranking_from_scores(penalties, higher_is_better=False)
     sorted_team_ids = sorted(
         weights,
-        key=lambda team_id: (ranking[team_id], team_names.get(team_id, "")),
+        key=lambda team_id: (
+            ranking.get(team_id, len(weights) + 1),
+            team_names.get(team_id, ""),
+        ),
     )
 
     for team_id in sorted_team_ids:
@@ -490,8 +533,8 @@ def render_cutting_round_visual(
             team_color=team.color,
             part_a=part_a,
             part_b=part_b,
-            penalty=penalties[team_id],
-            rank=ranking[team_id],
+            penalty=penalties.get(team_id),
+            rank=ranking.get(team_id),
             round_points=points,
         )
 
@@ -517,17 +560,28 @@ def render_cutting_team_row(
     *,
     team_name: str,
     team_color: str,
-    part_a: float,
-    part_b: float,
-    penalty: float,
-    rank: int,
+    part_a: float | None,
+    part_b: float | None,
+    penalty: float | None,
+    rank: int | None,
     round_points: int,
 ) -> None:
+    """Render one team. Rank and penalty are None until both parts are set."""
+    part_a = part_a or 0.0
+    part_b = part_b or 0.0
     total = part_a + part_b
     part_a_percent = 50.0 if total <= 0 else (part_a / total) * 100
     part_b_percent = 100 - part_a_percent
     team_color = _safe_hex_color(team_color)
     safe_name = escape(team_name)
+
+    if rank is None or penalty is None:
+        stats = "&ndash;"
+    else:
+        stats = (
+            f"#{rank} &middot; {round_points} "
+            f"{_html_text('cutting.points_short')} &middot; {penalty:.1%}"
+        )
 
     st.markdown(
         f"""
@@ -547,10 +601,7 @@ def render_cutting_team_row(
                     {part_b:.1f}
                 </div>
             </div>
-            <div class="cutting-stats">
-                #{rank} &middot; {round_points}
-                {_html_text("cutting.points_short")} &middot; {penalty:.1%}
-            </div>
+            <div class="cutting-stats">{stats}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -596,13 +647,18 @@ def _ranking_inputs(state: AppState, key_prefix: str) -> dict[str, int]:
     ranks = {}
 
     for team in state.teams:
+        key = f"{key_prefix}_{team.id}"
+
+        # A kept rank can be too high after a team was removed.
+        if st.session_state.get(key, 1) > len(state.teams):
+            st.session_state[key] = len(state.teams)
+
         ranks[team.id] = st.number_input(
             team.name,
             min_value=1,
             max_value=len(state.teams),
-            value=1,
             step=1,
-            key=f"{key_prefix}_{team.id}",
+            key=key,
         )
 
     return ranks
@@ -615,7 +671,6 @@ def _point_inputs(state: AppState, key_prefix: str) -> dict[str, int]:
         points[team.id] = st.number_input(
             team.name,
             min_value=0,
-            value=0,
             step=1,
             key=f"{key_prefix}_{team.id}",
         )
@@ -710,32 +765,42 @@ def render_game_history(state: AppState) -> None:
                 _delete_game_dialog(state, game.id)
 
 
-def _add_team(state: AppState, name: str, color: str) -> None:
+def _add_team(name: str, color: str) -> None:
     normalized_name = name.strip()
 
     if not normalized_name:
         st.error(_text("teams.name_empty"))
         return
 
-    if any(team.name.lower() == normalized_name.lower() for team in state.teams):
-        st.error(_text("teams.name_unique"))
-        return
+    def add_team(state: AppState) -> AppState:
+        if any(
+            team.name.lower() == normalized_name.lower()
+            for team in state.teams
+        ):
+            raise StateChangeError("teams.name_unique")
 
-    next_state = replace(
-        state,
-        teams=[*state.teams, Team.create(normalized_name, color)],
-    )
-    _persist(next_state)
-    st.success(_text("teams.added"))
-    st.rerun()
+        return replace(
+            state,
+            teams=[*state.teams, Team.create(normalized_name, color)],
+        )
+
+    if _change_state(add_team):
+        st.success(_text("teams.added"))
+        st.rerun()
 
 
-def _remove_team(state: AppState, team_id: str) -> None:
-    next_state = replace(
-        state,
-        teams=[team for team in state.teams if team.id != team_id],
-    )
-    _persist(next_state)
+def _remove_team(team_id: str) -> None:
+    def remove_team(state: AppState) -> AppState:
+        # Another window may have saved the first game in the meantime.
+        if state.games:
+            return state
+
+        return replace(
+            state,
+            teams=[team for team in state.teams if team.id != team_id],
+        )
+
+    _change_state(remove_team)
 
 
 @st.dialog(t("en", "dialog.delete_game_title"))
@@ -771,7 +836,7 @@ def _delete_game_dialog_content(state: AppState, game_id: str) -> None:
     columns = st.columns(2)
 
     if columns[0].button(_text("dialog.delete_confirm"), type="primary"):
-        _delete_game(state, game_id)
+        _delete_game(game_id)
         st.rerun()
 
     if columns[1].button(_text("dialog.cancel")):
@@ -779,24 +844,24 @@ def _delete_game_dialog_content(state: AppState, game_id: str) -> None:
 
 
 @st.dialog(t("en", "dialog.reset_title"))
-def _reset_session_dialog_en(state: AppState) -> None:
-    _reset_session_dialog_content(state)
+def _reset_session_dialog_en() -> None:
+    _reset_session_dialog_content()
 
 
 @st.dialog(t("de", "dialog.reset_title"))
-def _reset_session_dialog_de(state: AppState) -> None:
-    _reset_session_dialog_content(state)
+def _reset_session_dialog_de() -> None:
+    _reset_session_dialog_content()
 
 
-def _reset_session_dialog(state: AppState) -> None:
+def _reset_session_dialog() -> None:
     if _locale() == "de":
-        _reset_session_dialog_de(state)
+        _reset_session_dialog_de()
         return
 
-    _reset_session_dialog_en(state)
+    _reset_session_dialog_en()
 
 
-def _reset_session_dialog_content(state: AppState) -> None:
+def _reset_session_dialog_content() -> None:
     choice = st.radio(
         _text("dialog.reset_choice"),
         ["continue", "results", "all"],
@@ -814,7 +879,7 @@ def _reset_session_dialog_content(state: AppState) -> None:
 
     if columns[0].button(_text("dialog.apply_selection"), type="primary"):
         if choice == "results":
-            _reset_results(state)
+            _reset_results()
         elif choice == "all":
             _reset_all()
 
@@ -824,23 +889,26 @@ def _reset_session_dialog_content(state: AppState) -> None:
         st.rerun()
 
 
-def _delete_game(state: AppState, game_id: str) -> None:
+def _delete_game(game_id: str) -> None:
     write_backup()
-    next_state = replace(
-        state,
-        games=[game for game in state.games if game.id != game_id],
+    _change_state(
+        lambda state: replace(
+            state,
+            games=[game for game in state.games if game.id != game_id],
+        )
     )
-    _persist(next_state)
 
 
-def _reset_results(state: AppState) -> None:
+def _reset_results() -> None:
     write_backup()
-    _persist(replace(state, games=[]))
+    _change_state(lambda state: replace(state, games=[]))
+    _finish_drafts(*DRAFT_KEY_PREFIXES)
 
 
 def _reset_all() -> None:
     write_backup()
-    _persist(AppState())
+    _change_state(lambda state: AppState())
+    _finish_drafts(*DRAFT_KEY_PREFIXES)
 
 
 def _save_game_result(state: AppState, game: GameResult) -> None:
@@ -848,12 +916,20 @@ def _save_game_result(state: AppState, game: GameResult) -> None:
         _tie_resolution_dialog(state, game)
         return
 
-    _commit_game_result(state, game)
+    _commit_game_result(game)
 
 
-def _commit_game_result(state: AppState, game: GameResult) -> None:
-    next_state = replace(state, games=[*state.games, game])
-    _persist(next_state)
+def _commit_game_result(game: GameResult) -> None:
+    def add_game(state: AppState) -> AppState:
+        if {team.id for team in state.teams} != set(game.ranking):
+            raise StateChangeError("game.teams_changed")
+
+        return replace(state, games=[*state.games, game])
+
+    if not _change_state(add_game):
+        return
+
+    _finish_drafts(f"{game.mode}_game")
     st.session_state["_target_view"] = "scoreboard"
     st.rerun()
 
@@ -894,7 +970,7 @@ def _tie_resolution_dialog_content(
     if choice == "use_ties":
         st.info(_text("dialog.tie_same_points"))
         if st.button(_text("dialog.tie_save_with_ties"), type="primary"):
-            _commit_game_result(state, game)
+            _commit_game_result(game)
         return
 
     if choice == "abort":
@@ -977,7 +1053,7 @@ def _tie_resolution_dialog_content(
         type="primary",
         disabled=disabled,
     ):
-        _commit_game_result(state, resolved_game)
+        _commit_game_result(resolved_game)
 
 
 def _save_simple_game(
@@ -1135,9 +1211,8 @@ def _validate_cutting_rounds(
         if not isinstance(weights, dict):
             return ("cutting.invalid_weights", {"number": index})
 
-        for part_a, part_b in weights.values():
-            if part_a <= 0 or part_b <= 0:
-                return ("cutting.missing_weights", {"number": index})
+        if len(complete_cutting_weights(weights)) != len(weights):
+            return ("cutting.missing_weights", {"number": index})
 
     return None
 
@@ -1235,9 +1310,40 @@ def _validation_message(validation: object) -> str:
     return _text(message_key, **message_params)
 
 
-def _ensure_state() -> None:
-    if "app_state" not in st.session_state:
-        st.session_state.app_state = load_state()
+def _keep_drafts(page: str) -> None:
+    """Keep game inputs while their view is not on screen.
+
+    Streamlit drops the value of every widget that is not rendered. Assigning a
+    value again keeps it. This is skipped while a view stays open, because it
+    would overwrite what the user is typing.
+    """
+    stays_open = st.session_state.get("_rendered_view") == (page, _locale())
+
+    for view, prefix in DRAFT_KEY_PREFIXES.items():
+        if view == page and stays_open:
+            continue
+
+        for key in _draft_keys(prefix):
+            st.session_state[key] = st.session_state[key]
+
+
+def _finish_drafts(*views: str) -> None:
+    """Clear the inputs of these views on the next run."""
+    st.session_state["_finished_drafts"] = views
+
+
+def _discard_finished_drafts() -> None:
+    for view in st.session_state.pop("_finished_drafts", ()):
+        for key in _draft_keys(DRAFT_KEY_PREFIXES[view]):
+            del st.session_state[key]
+
+
+def _draft_keys(prefix: str) -> list[str]:
+    return [
+        key
+        for key in st.session_state
+        if isinstance(key, str) and key.startswith(prefix)
+    ]
 
 
 def _locale() -> str:
@@ -1270,7 +1376,7 @@ def _normalize_selected_view() -> None:
     elif selected_view not in PAGES:
         st.session_state.selected_view = "scoreboard"
 
-    for key in ("simple_input_mode", "round_input_mode"):
+    for key in ("simple_input_mode", "multi_round_input_mode"):
         value = st.session_state.get(key)
         if value == "Point Mode":
             st.session_state[key] = "points"
@@ -1285,9 +1391,14 @@ def _normalize_selected_view() -> None:
             st.session_state[key] = "penalty"
 
 
-def _persist(state: AppState) -> None:
-    save_state(state)
-    st.session_state.app_state = state
+def _change_state(change: Callable[[AppState], AppState]) -> bool:
+    try:
+        update_state(change)
+    except StateChangeError as error:
+        st.error(_text(error.message_key))
+        return False
+
+    return True
 
 
 def _safe_hex_color(color: str) -> str:

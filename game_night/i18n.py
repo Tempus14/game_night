@@ -73,6 +73,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "game.end_and_save": "End Game and Save Result",
         "game.name_empty": "Game name cannot be empty.",
+        "game.teams_changed": (
+            "The teams were changed in another window. Check the inputs and "
+            "save again."
+        ),
         "game.invalid_ranking_input": "Invalid ranking input.",
         "game.invalid_round_input": "Invalid round input.",
         "game.invalid_point_scoring_input": "Invalid point scoring input.",
@@ -240,6 +244,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "game.end_and_save": "Spiel beenden und Ergebnis speichern",
         "game.name_empty": "Der Spielname darf nicht leer sein.",
+        "game.teams_changed": (
+            "Die Teams wurden in einem anderen Fenster geändert. Prüfe die "
+            "Eingaben und speichere erneut."
+        ),
         "game.invalid_ranking_input": "Ungültige Platzierungseingabe.",
         "game.invalid_round_input": "Ungültige Rundeneingabe.",
         "game.invalid_point_scoring_input": "Ungültige Punktewertung.",

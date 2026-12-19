@@ -4,6 +4,7 @@ from game_night.models import AppState, GameResult, Team
 from game_night.scoring import (
     award_points,
     build_scoreboard,
+    complete_cutting_weights,
     cutting_penalty,
     cutting_round_winner_points,
     ranking_from_scores,
@@ -144,6 +145,25 @@ def test_cutting_round_winner_points_use_lower_penalty_as_better() -> None:
     points = cutting_round_winner_points(weights, 3)
 
     assert points == {"a": 2, "b": 1, "c": 0}
+
+
+def test_cutting_round_treats_equal_ratios_as_a_tie() -> None:
+    weights = {"a": (1, 3), "b": (1.1, 3.3), "c": (0.1, 0.3)}
+
+    points = cutting_round_winner_points(weights, 3)
+
+    assert points == {"a": 2, "b": 2, "c": 2}
+
+
+def test_complete_cutting_weights_skips_teams_with_missing_parts() -> None:
+    weights = {
+        "a": (50.0, 50.0),
+        "b": (None, None),
+        "c": (50.0, None),
+        "d": (0.0, 50.0),
+    }
+
+    assert complete_cutting_weights(weights) == {"a": (50.0, 50.0)}
 
 
 def test_build_scoreboard_uses_competition_ranking_for_total_ties() -> None:
