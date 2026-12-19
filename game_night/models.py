@@ -71,22 +71,6 @@ class GameResult:
         )
 
     @classmethod
-    def create_direct_ranking(
-        cls,
-        name: str,
-        ranking: dict[str, int],
-        awarded_points: dict[str, int],
-    ) -> "GameResult":
-        return cls.create(
-            name=name,
-            mode="simple",
-            ranking=ranking,
-            awarded_points=awarded_points,
-            input_mode="rank",
-            point_direction="score",
-        )
-
-    @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "GameResult":
         return cls(
             id=str(data["id"]),

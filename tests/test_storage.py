@@ -4,7 +4,16 @@ from dataclasses import replace
 import pytest
 
 from game_night.models import AppState, Team
-from game_night.storage import load_state, save_state, update_state
+from game_night.storage import (
+    BACKUP_DIR,
+    STATE_PATH,
+    StateFileError,
+    latest_backup,
+    load_state,
+    replace_damaged_state,
+    save_state,
+    update_state,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -53,3 +62,34 @@ def test_update_state_saves_nothing_if_the_change_fails() -> None:
         update_state(fail)
 
     assert [team.name for team in load_state().teams] == ["Alpha"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"", b"{", b"[]", b'{"teams": [{}]}', b'{"teams": null}', b"\xff"],
+)
+def test_load_state_reports_a_damaged_file(content: bytes) -> None:
+    STATE_PATH.parent.mkdir()
+    STATE_PATH.write_bytes(content)
+
+    with pytest.raises(StateFileError):
+        load_state()
+
+
+def test_latest_backup_skips_damaged_backups() -> None:
+    assert latest_backup() is None
+
+    save_state(AppState(teams=[Team(id="a", name="Alpha")]))
+    newest = BACKUP_DIR / "state_29990101_000000_000000.json"
+    newest.write_text("{", encoding="utf-8")
+
+    assert [team.name for team in latest_backup().state.teams] == ["Alpha"]
+
+
+def test_replace_damaged_state_keeps_a_readable_state() -> None:
+    state = AppState(teams=[Team(id="a", name="Alpha")])
+    save_state(state)
+
+    replace_damaged_state(AppState())
+
+    assert load_state() == state

@@ -18,6 +18,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.history": "Game History",
         "scoreboard.empty": "Add teams before the first game.",
         "scoreboard.current_leader": "Current leader",
+        "scoreboard.current_leaders": "Current leaders",
         "scoreboard.leader_points": "{points} points",
         "scoreboard.row_meta": "{wins} wins · {played} played",
         "scoreboard.compact_title": "Evening Scoreboard",
@@ -43,7 +44,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "teams.reset_button": "Reset Game Night Session",
         "teams.name_empty": "Team name cannot be empty.",
         "teams.name_unique": "Team names must be unique.",
-        "teams.added": "Team added.",
         "game.need_two_teams": (
             "Add at least two teams before saving game results."
         ),
@@ -161,6 +161,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Each tied team needs a unique tie-break place."
         ),
         "dialog.tie_save_resolved": "Save resolved order",
+        "recovery.title": "Saved game night cannot be read",
+        "recovery.explanation": (
+            "The file data/state.json is damaged. It will be kept as a copy, "
+            "whichever option you choose."
+        ),
+        "recovery.backup_info": (
+            "Latest readable backup: {saved_at} · {teams} teams · "
+            "{games} games"
+        ),
+        "recovery.no_backup": "No readable backup was found.",
+        "recovery.restore": "Restore backup",
+        "recovery.start_fresh": "Start a new game night",
         "validation.add_team_first": "Add at least one team first.",
         "validation.missing_rank": "Every team needs a rank.",
         "validation.unknown_teams": "Ranking contains unknown teams.",
@@ -188,6 +200,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.history": "Spielverlauf",
         "scoreboard.empty": "Füge vor dem ersten Spiel Teams hinzu.",
         "scoreboard.current_leader": "Aktuelle Führung",
+        "scoreboard.current_leaders": "Gemeinsam in Führung",
         "scoreboard.leader_points": "{points} Punkte",
         "scoreboard.row_meta": "{wins} Siege · {played} Spiele",
         "scoreboard.compact_title": "Gesamter Abend",
@@ -213,7 +226,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "teams.reset_button": "Spieleabend zurücksetzen",
         "teams.name_empty": "Der Teamname darf nicht leer sein.",
         "teams.name_unique": "Teamnamen müssen eindeutig sein.",
-        "teams.added": "Team hinzugefügt.",
         "game.need_two_teams": (
             "Füge mindestens zwei Teams hinzu, bevor du Ergebnisse speicherst."
         ),
@@ -337,6 +349,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Platz."
         ),
         "dialog.tie_save_resolved": "Aufgelöste Reihenfolge speichern",
+        "recovery.title": "Gespeicherter Spieleabend nicht lesbar",
+        "recovery.explanation": (
+            "Die Datei data/state.json ist beschädigt. Sie bleibt als Kopie "
+            "erhalten, egal wofür du dich entscheidest."
+        ),
+        "recovery.backup_info": (
+            "Letztes lesbares Backup: {saved_at} · {teams} Teams · "
+            "{games} Spiele"
+        ),
+        "recovery.no_backup": "Es wurde kein lesbares Backup gefunden.",
+        "recovery.restore": "Backup wiederherstellen",
+        "recovery.start_fresh": "Neuen Spieleabend starten",
         "validation.add_team_first": "Füge zuerst mindestens ein Team hinzu.",
         "validation.missing_rank": "Jedes Team benötigt eine Platzierung.",
         "validation.unknown_teams": "Die Platzierungsliste enthält unbekannte Teams.",

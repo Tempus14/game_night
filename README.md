@@ -17,7 +17,8 @@ streamlit run app.py
 ```
 
 The app stores its state in `data/state.json` and writes timestamped backups to
-`data/backups/` after saves.
+`data/backups/` after saves. If `data/state.json` is ever damaged, the app offers
+to restore the latest readable backup and keeps the damaged file as a copy.
 
 Several browser windows can be open at once, for example a laptop for input and
 a large screen that shows the scoreboard. The scoreboard refreshes by itself.
@@ -30,11 +31,25 @@ pytest
 
 ## Theme
 
-Change app colors in `.streamlit/config.toml`. The custom scoreboard CSS uses
+Change app colors in `.streamlit/config.toml`. The custom CSS in
+`game_night/views/styles.css` uses
 Streamlit's own theme variables, including the basic color palette, so it
 follows the configured Streamlit theme.
 
 Use `game_night/theme.py` only for default team colors. The rest is managed in the `.streamlit/config.toml`.
+
+## Add a Game Type
+
+Each view has its own module in `game_night/views/`. To add a game with the mode
+`quiz`:
+
+1. Create `game_night/views/quiz_game.py` with a render function. Start from
+   `simple_game.py` and save with `save_game_result`.
+2. Start the key of every input widget with `quiz_`, and add `quiz` to
+   `GAME_MODES` in `drafts.py`, so that inputs survive switching views.
+3. Add a `quiz_game` page to `PAGES` in `game_night/views/__init__.py`.
+4. Add the texts to `game_night/i18n.py` in both languages, including
+   `nav.quiz_game` and `history.mode.quiz`.
 
 ## Current Features
 

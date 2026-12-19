@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from threading import RLock
+from typing import NamedTuple
 
 from game_night.models import AppState
 
@@ -13,8 +14,19 @@ from game_night.models import AppState
 STATE_PATH = Path("data/state.json")
 BACKUP_DIR = Path("data/backups")
 
+BACKUP_TIME_FORMAT = "%Y%m%d_%H%M%S_%f"
+
 # All browser sessions share one Streamlit process and one state file.
 _STATE_LOCK = RLock()
+
+
+class StateFileError(Exception):
+    """The state file exists but does not contain a valid state."""
+
+
+class Backup(NamedTuple):
+    saved_at: datetime
+    state: AppState
 
 
 def load_state(path: Path = STATE_PATH) -> AppState:
@@ -22,10 +34,12 @@ def load_state(path: Path = STATE_PATH) -> AppState:
         if not path.exists():
             return AppState()
 
-        with path.open("r", encoding="utf-8") as file:
-            data = json.load(file)
+        content = path.read_bytes()
 
-    return AppState.from_dict(data)
+    try:
+        return AppState.from_dict(json.loads(content.decode("utf-8")))
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise StateFileError(str(path)) from error
 
 
 def update_state(
@@ -63,7 +77,36 @@ def write_backup(path: Path = STATE_PATH) -> Path | None:
         return None
 
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    timestamp = datetime.now().strftime(BACKUP_TIME_FORMAT)
     backup_path = BACKUP_DIR / f"state_{timestamp}.json"
     shutil.copy2(path, backup_path)
     return backup_path
+
+
+def latest_backup() -> Backup | None:
+    """Return the newest backup that can still be read."""
+    for path in sorted(BACKUP_DIR.glob("state_*.json"), reverse=True):
+        timestamp = path.stem.removeprefix("state_")
+
+        try:
+            saved_at = datetime.strptime(timestamp, BACKUP_TIME_FORMAT)
+            return Backup(saved_at, load_state(path))
+        except (StateFileError, ValueError):
+            continue
+
+    return None
+
+
+def replace_damaged_state(state: AppState, path: Path = STATE_PATH) -> None:
+    """Save a state in place of an unreadable file, which is kept aside."""
+    with _STATE_LOCK:
+        try:
+            load_state(path)
+        except StateFileError:
+            timestamp = datetime.now().strftime(BACKUP_TIME_FORMAT)
+            path.replace(path.with_name(f"damaged_{timestamp}.json"))
+        else:
+            # Another window has already repaired the file.
+            return
+
+        save_state(state, path)

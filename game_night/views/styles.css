@@ -1,0 +1,319 @@
+.block-container {
+    padding-top: 2rem;
+    max-width: 1180px;
+}
+
+[data-testid="stSidebar"] {
+    position: relative;
+}
+
+[data-testid="stSidebar"]
+[data-testid="stVerticalBlock"]
+> div:has(.sidebar-language-anchor) {
+    display: none;
+}
+
+[data-testid="stSidebar"]
+[data-testid="stVerticalBlock"]
+> div:has(.sidebar-language-anchor) + div {
+    bottom: 1.25rem;
+    left: 1.5rem;
+    position: absolute;
+    right: 1.5rem;
+}
+
+h1 {
+    font-size: 3rem;
+    margin-bottom: 1.4rem;
+}
+
+.leader {
+    background:
+        var(--blue-background-color, rgba(37, 99, 235, 0.16));
+    color: var(--text-color);
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-left:
+        0.5rem solid var(--primary-color, #2563eb);
+    padding: 1.5rem 1.8rem;
+    border-radius: var(--base-radius, 0.5rem);
+    margin-bottom: 1rem;
+}
+
+.leader-label {
+    color: var(--text-color);
+    font-size: 0.95rem;
+    opacity: 0.72;
+    text-transform: uppercase;
+}
+
+.leader-name {
+    font-size: 3rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--text-color);
+}
+
+.leader-points {
+    font-size: 1.3rem;
+    color: var(--text-color);
+    opacity: 0.82;
+}
+
+.score-row {
+    display: grid;
+    grid-template-columns: 5rem 1fr 8rem 11rem;
+    align-items: center;
+    gap: 1rem;
+    background: var(--secondary-background-color);
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-left: 0.5rem solid var(--team-color);
+    border-radius: var(--base-radius, 0.5rem);
+    padding: 1rem 1.2rem;
+    margin-bottom: 0.7rem;
+    color: var(--text-color);
+    box-shadow: 0 0.35rem 1.1rem rgba(0, 0, 0, 0.12);
+}
+
+.rank {
+    align-items: center;
+    border-radius: var(--base-radius, 0.5rem);
+    display: flex;
+    font-size: 1.7rem;
+    font-weight: 800;
+    justify-content: center;
+    min-height: 3rem;
+}
+
+.rank-first {
+    background:
+        var(--green-background-color, rgba(22, 163, 74, 0.18));
+    color: var(--green-text-color, var(--text-color));
+}
+
+.rank-second {
+    background:
+        var(--blue-background-color, rgba(37, 99, 235, 0.16));
+    color: var(--blue-text-color, var(--text-color));
+}
+
+.rank-third {
+    background:
+        var(--orange-background-color, rgba(234, 88, 12, 0.18));
+    color: var(--orange-text-color, var(--text-color));
+}
+
+.rank-other {
+    background:
+        var(--gray-background-color, rgba(100, 116, 139, 0.16));
+    color: var(--gray-text-color, var(--text-color));
+}
+
+.team {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    font-size: 1.6rem;
+    font-weight: 700;
+    min-width: 0;
+    color: var(--text-color);
+}
+
+.team span:last-child {
+    overflow-wrap: anywhere;
+}
+
+.color-dot {
+    display: inline-block;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: var(--team-color);
+}
+
+.points {
+    font-size: 2rem;
+    font-weight: 800;
+    text-align: right;
+    color: var(--text-color);
+}
+
+.meta {
+    color: var(--text-color);
+    opacity: 0.7;
+    text-align: right;
+}
+
+.compact-scoreboard {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) 4.5rem;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.compact-scoreboard-header {
+    color: var(--text-color);
+    font-size: 0.8rem;
+    font-weight: 700;
+    opacity: 0.7;
+    padding: 0 0.75rem 0.4rem 1rem;
+    text-transform: uppercase;
+}
+
+.compact-scoreboard-row {
+    background: var(--secondary-background-color);
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-left: 0.35rem solid var(--team-color);
+    border-radius: var(--base-radius, 0.5rem);
+    color: var(--text-color);
+    font-weight: 700;
+    margin-bottom: 0.45rem;
+    padding: 0.65rem 0.75rem 0.65rem 0.75rem;
+}
+
+.compact-scoreboard-row div:last-child {
+    text-align: right;
+}
+
+.compact-team-name {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.compact-team-name span:last-child {
+    overflow-wrap: anywhere;
+}
+
+.compact-color-dot {
+    background: var(--team-color);
+    border-radius: 50%;
+    display: inline-block;
+    flex: 0 0 auto;
+    height: 0.7rem;
+    width: 0.7rem;
+}
+
+.cutting-row {
+    background: var(--secondary-background-color);
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-left: 0.35rem solid var(--team-color);
+    border-radius: var(--base-radius, 0.5rem);
+    color: var(--text-color);
+    display: grid;
+    grid-template-columns: minmax(8rem, 0.8fr) 2fr 8rem;
+    gap: 0.75rem;
+    align-items: center;
+    margin-bottom: 0.55rem;
+    padding: 0.65rem 0.75rem;
+}
+
+.cutting-team {
+    align-items: center;
+    display: flex;
+    font-weight: 700;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.cutting-team span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cutting-bar {
+    background: var(--gray-background-color, rgba(100, 116, 139, 0.16));
+    border-radius: var(--base-radius, 0.5rem);
+    display: flex;
+    min-height: 2.25rem;
+    overflow: hidden;
+}
+
+.cutting-part {
+    align-items: center;
+    display: flex;
+    font-size: 0.85rem;
+    font-weight: 800;
+    justify-content: center;
+    min-width: 2.2rem;
+    transition: width 160ms ease;
+}
+
+.cutting-part-a {
+    background: var(--blue-background-color, rgba(37, 99, 235, 0.20));
+    color: var(--blue-text-color, var(--text-color));
+}
+
+.cutting-part-b {
+    background: var(--orange-background-color, rgba(234, 88, 12, 0.20));
+    color: var(--orange-text-color, var(--text-color));
+}
+
+.cutting-stats {
+    font-size: 0.9rem;
+    font-weight: 800;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/*
+ * The layout depends on the available width, not on the window width: the
+ * sidebar and the columns can leave little room even in a wide window.
+ */
+.fit-width {
+    container-type: inline-size;
+}
+
+@container (max-width: 42rem) {
+    .score-row {
+        grid-template-columns: 4rem minmax(0, 1fr) auto;
+    }
+
+    .meta {
+        grid-column: 2 / 4;
+        text-align: left;
+    }
+}
+
+@container (max-width: 36rem) {
+    .cutting-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cutting-stats {
+        text-align: left;
+    }
+}
+
+@container (max-width: 15rem) {
+    .compact-scoreboard-header {
+        display: none;
+    }
+
+    .compact-scoreboard-row {
+        gap: 0.5rem;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+}
+
+/* Stack the game form and its scoreboard when there is no room for both. */
+.st-key-game_layout > div > [data-testid="stHorizontalBlock"],
+.st-key-game_layout > [data-testid="stHorizontalBlock"],
+.st-key-game_layout
+[data-testid="stColumn"] [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap;
+}
+
+.st-key-game_layout [data-testid="stColumn"] {
+    min-width: 15rem;
+}
+
+.st-key-game_layout [data-testid="stColumn"] [data-testid="stColumn"] {
+    min-width: 7rem;
+}
