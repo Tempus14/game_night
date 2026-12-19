@@ -131,7 +131,7 @@ def _save_multi_round_game(
         validation = validate_competition_ranking(ranking, team_ids)
 
         if not validation.is_valid:
-            st.error(validation_message(validation))
+            st.error(validation_message(validation, state.teams))
             return
 
         rounds = []

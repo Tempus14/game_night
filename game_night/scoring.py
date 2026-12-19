@@ -15,6 +15,8 @@ class RankingValidation:
     is_valid: bool
     message_key: str
     message_params: dict[str, object] = field(default_factory=dict)
+    # The teams whose input has to be corrected.
+    team_ids: list[str] = field(default_factory=list)
 
     @property
     def message(self) -> str:
@@ -46,7 +48,7 @@ class ScoreboardRow:
 
 
 def validate_competition_ranking(
-    ranks_by_team: dict[str, int],
+    ranks_by_team: dict[str, int | None],
     team_ids: list[str],
 ) -> RankingValidation:
     if not team_ids:
@@ -55,11 +57,17 @@ def validate_competition_ranking(
     expected_team_ids = set(team_ids)
     submitted_team_ids = set(ranks_by_team)
 
-    missing = expected_team_ids - submitted_team_ids
+    missing = [
+        team_id for team_id in team_ids if ranks_by_team.get(team_id) is None
+    ]
     extra = submitted_team_ids - expected_team_ids
 
     if missing:
-        return RankingValidation(False, "validation.missing_rank")
+        return RankingValidation(
+            False,
+            "validation.missing_rank",
+            team_ids=missing,
+        )
 
     if extra:
         return RankingValidation(False, "validation.unknown_teams")
@@ -67,20 +75,38 @@ def validate_competition_ranking(
     ranks = list(ranks_by_team.values())
     team_count = len(team_ids)
 
-    if any(rank < 1 or rank > team_count for rank in ranks):
+    out_of_range = [
+        team_id
+        for team_id in team_ids
+        if not 1 <= ranks_by_team[team_id] <= team_count
+    ]
+
+    if out_of_range:
         return RankingValidation(
             False,
             "validation.rank_range",
             {"team_count": team_count},
+            out_of_range,
         )
 
     submitted = sorted(ranks)
     expected = _expected_competition_ranks(submitted)
 
     if submitted != expected:
+        wrong_rank, expected_rank = next(
+            (rank, expected_rank)
+            for rank, expected_rank in zip(submitted, expected)
+            if rank != expected_rank
+        )
         return RankingValidation(
             False,
             "validation.tie_pattern",
+            {"rank": wrong_rank, "expected_rank": expected_rank},
+            [
+                team_id
+                for team_id in team_ids
+                if ranks_by_team[team_id] == wrong_rank
+            ],
         )
 
     return RankingValidation(True, "validation.ranking_valid")

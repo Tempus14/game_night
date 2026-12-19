@@ -5,7 +5,6 @@ from dataclasses import replace
 import streamlit as st
 
 from game_night.models import AppState, Team
-from game_night.storage import write_backup
 from game_night.theme import TEAM_COLORS
 from game_night.views.common import (
     StateChangeError,
@@ -55,8 +54,8 @@ def render_teams(state: AppState) -> None:
             text("teams.remove"),
             key=f"remove_{team.id}",
         ):
-            _remove_team(team.id)
-            st.rerun()
+            if _remove_team(team.id):
+                st.rerun()
 
     st.divider()
     st.subheader(text("teams.reset_title"))
@@ -89,7 +88,7 @@ def _add_team(name: str, color: str) -> None:
         st.rerun()
 
 
-def _remove_team(team_id: str) -> None:
+def _remove_team(team_id: str) -> bool:
     def remove_team(state: AppState) -> AppState:
         # Another window may have saved the first game in the meantime.
         if state.games:
@@ -100,7 +99,7 @@ def _remove_team(team_id: str) -> None:
             teams=[team for team in state.teams if team.id != team_id],
         )
 
-    change_state(remove_team)
+    return change_state(remove_team)
 
 
 def _reset_session_dialog() -> None:
@@ -120,27 +119,25 @@ def _reset_session_dialog() -> None:
     columns = st.columns(2)
 
     if columns[0].button(text("dialog.apply_selection"), type="primary"):
-        if choice == "results":
-            _reset_results()
-        elif choice == "all":
-            _reset_all()
-
-        st.rerun()
+        if _apply_reset(choice):
+            st.rerun()
 
     if columns[1].button(text("dialog.cancel")):
         st.rerun()
 
 
-def _reset_results() -> None:
-    write_backup()
-    change_state(lambda state: replace(state, games=[]))
-    finish_drafts(*GAME_MODES)
+def _apply_reset(choice: str) -> bool:
+    def reset(state: AppState) -> AppState:
+        return AppState() if choice == "all" else replace(state, games=[])
 
+    if choice == "continue":
+        return True
 
-def _reset_all() -> None:
-    write_backup()
-    change_state(lambda state: AppState())
+    if not change_state(reset, backup_first=True):
+        return False
+
     finish_drafts(*GAME_MODES)
+    return True
 
 
 def _reset_choice_label(choice: str) -> str:

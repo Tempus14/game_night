@@ -55,6 +55,36 @@ def test_validate_rejects_missing_rank_without_tie() -> None:
     assert not result.is_valid
 
 
+@pytest.mark.parametrize(
+    ("ranks", "message_key", "team_ids"),
+    [
+        ((1, 2, None, None), "validation.missing_rank", ["c", "d"]),
+        ((1, 2, 3, 5), "validation.rank_range", ["d"]),
+        ((0, 1, 2, 3), "validation.rank_range", ["a"]),
+        ((1, 2, 2, 3), "validation.tie_pattern", ["d"]),
+        ((2, 3, 2, 4), "validation.tie_pattern", ["a", "c"]),
+    ],
+)
+def test_validate_names_the_teams_to_correct(
+    ranks, message_key, team_ids
+) -> None:
+    result = validate_competition_ranking(
+        dict(zip("abcd", ranks)), ["a", "b", "c", "d"]
+    )
+
+    assert not result.is_valid
+    assert result.message_key == message_key
+    assert result.team_ids == team_ids
+
+
+def test_validate_explains_which_rank_is_expected() -> None:
+    ranks = {"a": 1, "b": 2, "c": 2, "d": 3}
+
+    result = validate_competition_ranking(ranks, ["a", "b", "c", "d"])
+
+    assert result.message_params == {"rank": 3, "expected_rank": 4}
+
+
 def test_validate_accepts_three_way_first_place_tie() -> None:
     ranks = {"a": 1, "b": 1, "c": 1, "d": 4}
 

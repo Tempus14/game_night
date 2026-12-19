@@ -44,22 +44,25 @@ def round_selection(label: str, key_prefix: str) -> tuple[int, int]:
     return round_count, int(active_round)
 
 
-def ranking_inputs(state: AppState, key_prefix: str) -> dict[str, int]:
+# The inputs for ranks, points and weights have no minimum or maximum. Streamlit
+# keeps the previous value while the browser shows one that is out of range, so
+# saving would silently use a number that is not on screen. The limits are
+# checked when saving.
+
+
+def ranking_inputs(
+    state: AppState,
+    key_prefix: str,
+) -> dict[str, int | None]:
     ranks = {}
 
     for team in state.teams:
-        key = f"{key_prefix}_{team.id}"
-
-        # A kept rank can be too high after a team was removed.
-        if st.session_state.get(key, 1) > len(state.teams):
-            st.session_state[key] = len(state.teams)
-
+        # Starts empty, so that a forgotten team is not taken for a tie.
         ranks[team.id] = st.number_input(
             plain(team.name),
-            min_value=1,
-            max_value=len(state.teams),
+            value=None,
             step=1,
-            key=key,
+            key=f"{key_prefix}_{team.id}",
         )
 
     return ranks
@@ -71,7 +74,6 @@ def point_inputs(state: AppState, key_prefix: str) -> dict[str, int]:
     for team in state.teams:
         points[team.id] = st.number_input(
             plain(team.name),
-            min_value=0,
             step=1,
             key=f"{key_prefix}_{team.id}",
         )

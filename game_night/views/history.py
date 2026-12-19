@@ -6,7 +6,6 @@ import streamlit as st
 
 from game_night.models import AppState, GameResult
 from game_night.scoring import team_name_by_id
-from game_night.storage import write_backup
 from game_night.views.common import change_state, open_dialog, plain, text
 
 
@@ -76,20 +75,20 @@ def _delete_game_dialog(state: AppState, game_id: str) -> None:
     columns = st.columns(2)
 
     if columns[0].button(text("dialog.delete_confirm"), type="primary"):
-        _delete_game(game_id)
-        st.rerun()
+        if _delete_game(game_id):
+            st.rerun()
 
     if columns[1].button(text("dialog.cancel")):
         st.rerun()
 
 
-def _delete_game(game_id: str) -> None:
-    write_backup()
-    change_state(
+def _delete_game(game_id: str) -> bool:
+    return change_state(
         lambda state: replace(
             state,
             games=[game for game in state.games if game.id != game_id],
-        )
+        ),
+        backup_first=True,
     )
 
 

@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from html import escape
 
 import streamlit as st
 
 from game_night.i18n import normalize_locale, t
-from game_night.models import AppState
-from game_night.scoring import RankingValidation
-from game_night.storage import update_state
+from game_night.models import AppState, Team
+from game_night.scoring import RankingValidation, team_name_by_id
+from game_night.storage import update_state, write_backup
 from game_night.theme import TEAM_COLORS
 
 
@@ -38,15 +38,42 @@ def plain(value: str) -> str:
     return re.sub(r"([\\`*_{}\[\]()<>#+\-.!|~$:])", r"\\\1", value)
 
 
-def validation_message(validation: RankingValidation) -> str:
-    return text(validation.message_key, **validation.message_params)
+def plain_team_names(teams: list[Team], team_ids: Iterable[str]) -> str:
+    names = team_name_by_id(teams)
+    return ", ".join(plain(names.get(team_id, team_id)) for team_id in team_ids)
 
 
-def change_state(change: Callable[[AppState], AppState]) -> bool:
+def validation_message(
+    validation: RankingValidation,
+    teams: list[Team],
+) -> str:
+    message = text(validation.message_key, **validation.message_params)
+
+    if not validation.team_ids:
+        return message
+
+    return f"{plain_team_names(teams, validation.team_ids)}: {message}"
+
+
+def change_state(
+    change: Callable[[AppState], AppState],
+    *,
+    backup_first: bool = False,
+) -> bool:
+    """Save a change. Show an error and return False if that is not possible.
+
+    With `backup_first`, nothing is changed unless a backup could be written.
+    """
     try:
+        if backup_first:
+            write_backup()
+
         update_state(change)
     except StateChangeError as error:
         st.error(text(error.message_key))
+        return False
+    except OSError:
+        st.error(text("storage.save_failed"))
         return False
 
     return True

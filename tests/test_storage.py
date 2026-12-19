@@ -1,8 +1,13 @@
+import os
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
+from game_night import storage
 from game_night.models import AppState, Team
 from game_night.storage import (
     BACKUP_DIR,
@@ -14,11 +19,6 @@ from game_night.storage import (
     save_state,
     update_state,
 )
-
-
-@pytest.fixture(autouse=True)
-def _run_in_temp_dir(tmp_path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
 
 
 def _add_team(name: str):
@@ -62,6 +62,38 @@ def test_update_state_saves_nothing_if_the_change_fails() -> None:
         update_state(fail)
 
     assert [team.name for team in load_state().teams] == ["Alpha"]
+
+
+def test_a_failed_backup_is_not_a_failed_save(monkeypatch) -> None:
+    def fail(*args) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(storage.shutil, "copy2", fail)
+
+    update_state(_add_team("Alpha"))
+
+    assert [team.name for team in load_state().teams] == ["Alpha"]
+
+
+def test_data_folder_does_not_depend_on_the_working_directory(tmp_path) -> None:
+    project = Path(__file__).resolve().parent.parent
+    env = {**os.environ, "PYTHONPATH": str(project)}
+    del env["GAME_NIGHT_DATA_DIR"]
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from game_night.storage import STATE_PATH; print(STATE_PATH)",
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert Path(result.stdout.strip()) == project / "data" / "state.json"
 
 
 @pytest.mark.parametrize(

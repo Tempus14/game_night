@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
 import shutil
 from collections.abc import Callable
 from datetime import datetime
@@ -11,13 +13,21 @@ from typing import NamedTuple
 from game_night.models import AppState
 
 
-STATE_PATH = Path("data/state.json")
-BACKUP_DIR = Path("data/backups")
+# Not relative to the working directory: starting the app from another folder
+# would otherwise show an empty game night.
+DATA_DIR = Path(
+    os.environ.get("GAME_NIGHT_DATA_DIR")
+    or Path(__file__).resolve().parent.parent / "data"
+)
+STATE_PATH = DATA_DIR / "state.json"
+BACKUP_DIR = DATA_DIR / "backups"
 
 BACKUP_TIME_FORMAT = "%Y%m%d_%H%M%S_%f"
 
 # All browser sessions share one Streamlit process and one state file.
 _STATE_LOCK = RLock()
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class StateFileError(Exception):
@@ -69,7 +79,13 @@ def save_state(state: AppState, path: Path = STATE_PATH) -> None:
             file.write("\n")
 
         temp_path.replace(path)
-        write_backup(path)
+
+        try:
+            write_backup(path)
+        except OSError:
+            # The state is already saved. Raising would look like a failed save
+            # and invite the user to save the same game twice.
+            _LOGGER.warning("Could not write a backup", exc_info=True)
 
 
 def write_backup(path: Path = STATE_PATH) -> Path | None:

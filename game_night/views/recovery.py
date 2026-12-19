@@ -27,9 +27,17 @@ def render_recovery() -> None:
         )
 
         if st.button(text("recovery.restore"), type="primary"):
-            replace_damaged_state(backup.state)
-            st.rerun()
+            _replace_state(backup.state)
 
     if st.button(text("recovery.start_fresh")):
-        replace_damaged_state(AppState())
-        st.rerun()
+        _replace_state(AppState())
+
+
+def _replace_state(state: AppState) -> None:
+    try:
+        replace_damaged_state(state)
+    except OSError:
+        st.error(text("storage.save_failed"))
+        return
+
+    st.rerun()

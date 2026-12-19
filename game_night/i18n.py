@@ -94,8 +94,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cutting.points_short": "pts",
         "cutting.invalid_weights": "Round {number} has invalid weight data.",
         "cutting.missing_weights": (
-            "Round {number} needs both part weights for every team before "
-            "saving."
+            "Round {number} is incomplete for: {teams}. Enter both part "
+            "weights, each greater than 0."
+        ),
+        "cutting.no_weights": (
+            "Enter the weights of at least one round before saving."
         ),
         "history.empty": "No games have been saved yet.",
         "history.mode_caption": "Mode: {mode} / {input_mode} input{suffix}",
@@ -161,6 +164,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Each tied team needs a unique tie-break place."
         ),
         "dialog.tie_save_resolved": "Save resolved order",
+        "storage.save_failed": (
+            "Nothing was saved or changed, because a file in the data folder "
+            "cannot be written. Close other programs that have it open, such "
+            "as an editor, and try again."
+        ),
         "recovery.title": "Saved game night cannot be read",
         "recovery.explanation": (
             "The file data/state.json is damaged. It will be kept as a copy, "
@@ -174,11 +182,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "recovery.restore": "Restore backup",
         "recovery.start_fresh": "Start a new game night",
         "validation.add_team_first": "Add at least one team first.",
-        "validation.missing_rank": "Every team needs a rank.",
+        "validation.missing_rank": "The rank is missing.",
         "validation.unknown_teams": "Ranking contains unknown teams.",
         "validation.rank_range": "Ranks must be between 1 and {team_count}.",
         "validation.tie_pattern": (
-            "Invalid tie pattern. Use competition ranking such as 1, 2, 2, 4."
+            "Rank {rank} does not fit, the next possible rank is "
+            "{expected_rank}. Ranks are skipped after a tie, for example "
+            "1, 2, 2, 4."
         ),
         "validation.ranking_valid": "Ranking is valid.",
         "validation.tie_break_missing": (
@@ -279,8 +289,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Runde {number} enthält ungültige Gewichtsdaten."
         ),
         "cutting.missing_weights": (
-            "Runde {number} benötigt beide Teilgewichte für jedes Team, bevor "
-            "gespeichert werden kann."
+            "Runde {number} ist unvollständig für: {teams}. Gib beide "
+            "Teilgewichte ein, jeweils größer als 0."
+        ),
+        "cutting.no_weights": (
+            "Gib vor dem Speichern die Gewichte für mindestens eine Runde ein."
         ),
         "history.empty": "Es wurden noch keine Spiele gespeichert.",
         "history.mode_caption": "Modus: {mode} / Eingabe: {input_mode}{suffix}",
@@ -349,6 +362,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Platz."
         ),
         "dialog.tie_save_resolved": "Aufgelöste Reihenfolge speichern",
+        "storage.save_failed": (
+            "Es wurde nichts gespeichert oder geändert, weil eine Datei im "
+            "Ordner data nicht geschrieben werden kann. Schließe andere "
+            "Programme, in denen sie geöffnet ist, zum Beispiel einen Editor, "
+            "und versuche es erneut."
+        ),
         "recovery.title": "Gespeicherter Spieleabend nicht lesbar",
         "recovery.explanation": (
             "Die Datei data/state.json ist beschädigt. Sie bleibt als Kopie "
@@ -362,14 +381,15 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "recovery.restore": "Backup wiederherstellen",
         "recovery.start_fresh": "Neuen Spieleabend starten",
         "validation.add_team_first": "Füge zuerst mindestens ein Team hinzu.",
-        "validation.missing_rank": "Jedes Team benötigt eine Platzierung.",
+        "validation.missing_rank": "Die Platzierung fehlt.",
         "validation.unknown_teams": "Die Platzierungsliste enthält unbekannte Teams.",
         "validation.rank_range": (
             "Platzierungen müssen zwischen 1 und {team_count} liegen."
         ),
         "validation.tie_pattern": (
-            "Ungültiges Gleichstandsmuster. Nutze Wettkampfplatzierungen wie "
-            "1, 2, 2, 4."
+            "Platz {rank} passt nicht, der nächste mögliche Platz ist "
+            "{expected_rank}. Plätze werden nach einem Gleichstand "
+            "übersprungen, zum Beispiel 1, 2, 2, 4."
         ),
         "validation.ranking_valid": "Die Platzierungsliste ist gültig.",
         "validation.tie_break_missing": (

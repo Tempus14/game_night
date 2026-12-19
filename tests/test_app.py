@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from game_night import storage
 from game_night.models import AppState, GameResult, Team
 from game_night.storage import STATE_PATH, load_state, save_state
 
@@ -16,8 +17,7 @@ TEAMS = [
 
 
 @pytest.fixture(autouse=True)
-def _saved_teams(tmp_path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
+def _saved_teams(_empty_data_dir) -> None:
     save_state(AppState(teams=TEAMS))
 
 
@@ -42,6 +42,10 @@ def _click(app: AppTest, label: str) -> AppTest:
     app.run()
     assert not app.exception
     return app
+
+
+def _errors(app: AppTest) -> list[str]:
+    return [error.value for error in app.error]
 
 
 def _save_simple_game(app: AppTest, name: str) -> None:
@@ -129,16 +133,102 @@ def test_reducing_rounds_keeps_a_valid_active_round() -> None:
     assert app.radio(key="multi_round_active_round").value == 2
 
 
-def test_kept_rank_stays_valid_after_a_team_was_removed() -> None:
+def test_kept_rank_is_reported_after_a_team_was_removed() -> None:
     app = _open("simple_game")
+    app.text_input(key="simple_game_name").set_value("Darts")
     app.radio(key="simple_input_mode").set_value("rank").run()
     app.number_input(key="simple_rank_a").set_value(3).run()
     _switch(app, "teams")
     app.button(key="remove_c").click().run()
 
     _switch(app, "simple_game")
+    app.number_input(key="simple_rank_b").set_value(1)
+    _click(app, "Save result")
 
-    assert app.number_input(key="simple_rank_a").value == 2
+    assert _errors(app) == ["Alpha: Ranks must be between 1 and 2."]
+
+
+@pytest.mark.parametrize("view", ["simple", "multi_round"])
+def test_a_forgotten_rank_is_not_taken_for_a_tie(view) -> None:
+    app = _open(f"{view}_game")
+    app.text_input(key=f"{view}_game_name").set_value("Darts")
+    app.radio(key=f"{view}_input_mode").set_value("rank").run()
+    app.number_input(key=f"{view}_rank_a").set_value(1)
+    app.number_input(key=f"{view}_rank_b").set_value(2)
+    save = "Save result" if view == "simple" else "End Game and Save Result"
+
+    _click(app, save)
+
+    assert _errors(app) == ["Gamma: The rank is missing."]
+    assert load_state().games == []
+
+    app.number_input(key=f"{view}_rank_c").set_value(3)
+    _click(app, save)
+
+    assert load_state().games[0].ranking == {"a": 1, "b": 2, "c": 3}
+
+
+def test_negative_points_can_be_saved() -> None:
+    app = _open("simple_game")
+    app.text_input(key="simple_game_name").set_value("Quiz")
+    app.number_input(key="simple_points_a").set_value(-5)
+    app.number_input(key="simple_points_b").set_value(3)
+
+    _click(app, "Save result")
+
+    game = load_state().games[0]
+    assert game.game_points == {"a": -5, "b": 3, "c": 0}
+    assert game.ranking == {"b": 1, "c": 2, "a": 3}
+
+
+def _block_state_file(monkeypatch) -> None:
+    def fail(*args) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(storage.Path, "replace", fail)
+
+
+def test_a_blocked_state_file_is_explained(monkeypatch) -> None:
+    app = _open("simple_game")
+
+    with monkeypatch.context() as blocked:
+        _block_state_file(blocked)
+        _save_simple_game(app, "Darts")
+
+    assert len(app.error) == 1
+    assert app.error[0].value.startswith("Nothing was saved or changed")
+    assert load_state().games == []
+    assert app.text_input(key="simple_game_name").value == "Darts"
+
+    _click(app, "Save result")
+
+    assert [game.name for game in load_state().games] == ["Darts"]
+
+
+def test_a_blocked_state_file_is_explained_when_removing_a_team(
+    monkeypatch,
+) -> None:
+    app = _open("teams")
+    _block_state_file(monkeypatch)
+
+    app.button(key="remove_c").click().run()
+
+    assert not app.exception
+    assert len(app.error) == 1
+    assert load_state().teams == TEAMS
+
+
+def test_a_failed_backup_does_not_save_a_game_twice(monkeypatch) -> None:
+    def fail(*args) -> None:
+        raise PermissionError
+
+    app = _open("simple_game")
+    monkeypatch.setattr(storage.shutil, "copy2", fail)
+
+    _save_simple_game(app, "Darts")
+
+    assert app.radio(key="selected_view").value == "scoreboard"
+    assert [game.name for game in load_state().games] == ["Darts"]
 
 
 def test_two_windows_do_not_overwrite_each_other() -> None:
@@ -179,8 +269,9 @@ def test_cutting_game_is_not_saved_while_weights_are_missing() -> None:
 
     _click(app, "End Game and Save Result")
 
-    assert [error.value for error in app.error] == [
-        "Round 1 needs both part weights for every team before saving."
+    assert _errors(app) == [
+        "Round 1 is incomplete for: Gamma. Enter both part weights, each "
+        "greater than 0."
     ]
     assert load_state().games == []
 
@@ -191,6 +282,39 @@ def test_cutting_game_is_not_saved_while_weights_are_missing() -> None:
     assert game.name == "Cutting Challenge"
     assert game.ranking == {"a": 1, "b": 2, "c": 3}
     assert game.details["cutting_rounds"][0]["object"] == "Object 1"
+
+
+def test_cutting_rounds_without_weights_are_not_saved() -> None:
+    app = _open("cutting_game")
+
+    _click(app, "End Game and Save Result")
+
+    assert _errors(app) == [
+        "Enter the weights of at least one round before saving."
+    ]
+
+    _enter_cut(app, "a", 48, 52)
+    _enter_cut(app, "b", 45, 55)
+    _enter_cut(app, "c", 30, 70)
+    _click(app, "End Game and Save Result")
+
+    game = load_state().games[0]
+    assert len(game.rounds) == 1
+    assert len(game.details["cutting_rounds"]) == 1
+
+
+def test_cutting_weight_of_zero_is_explained() -> None:
+    app = _open("cutting_game")
+    _enter_cut(app, "a", 48, 52)
+    _enter_cut(app, "b", 0, 55)
+    _enter_cut(app, "c", 30, -70)
+
+    _click(app, "End Game and Save Result")
+
+    assert _errors(app) == [
+        "Round 1 is incomplete for: Beta, Gamma. Enter both part weights, "
+        "each greater than 0."
+    ]
 
 
 def _leader_box(app: AppTest) -> str:

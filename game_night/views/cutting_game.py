@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from html import escape
+from itertools import compress
 
 import streamlit as st
 
@@ -17,6 +18,7 @@ from game_night.scoring import (
 from game_night.views.common import (
     html_text,
     plain,
+    plain_team_names,
     safe_hex_color,
     text,
 )
@@ -106,7 +108,6 @@ def _cutting_round_inputs(
                 columns = st.columns(2)
                 part_a = columns[0].number_input(
                     text("cutting.part_a_weight"),
-                    min_value=0.0,
                     value=None,
                     step=0.1,
                     format="%g",
@@ -114,7 +115,6 @@ def _cutting_round_inputs(
                 )
                 part_b = columns[1].number_input(
                     text("cutting.part_b_weight"),
-                    min_value=0.0,
                     value=None,
                     step=0.1,
                     format="%g",
@@ -227,8 +227,8 @@ def render_cutting_team_row(
     round_points: int,
 ) -> None:
     """Render one team. Rank and penalty are None until both parts are set."""
-    part_a = part_a or 0.0
-    part_b = part_b or 0.0
+    part_a = max(part_a or 0.0, 0.0)
+    part_b = max(part_b or 0.0, 0.0)
     total = part_a + part_b
     part_a_percent = 50.0 if total <= 0 else (part_a / total) * 100
     part_b_percent = 100 - part_a_percent
@@ -284,11 +284,15 @@ def _save_cutting_game(
         st.error(text("game.name_empty"))
         return
 
-    validation = _validate_cutting_rounds(cutting_rounds)
+    error = _cutting_rounds_error(state, cutting_rounds)
 
-    if validation:
-        st.error(text(validation[0], **validation[1]))
+    if error:
+        st.error(error)
         return
+
+    played = [_is_played(round_data) for round_data in cutting_rounds]
+    cutting_rounds = list(compress(cutting_rounds, played))
+    round_points = list(compress(round_points, played))
 
     points = award_points(ranking, len(state.teams))
     game = GameResult.create(
@@ -305,17 +309,43 @@ def _save_cutting_game(
     save_game_result(state, game)
 
 
-def _validate_cutting_rounds(
+def _is_played(round_data: dict[str, object]) -> bool:
+    """Return whether any weight was entered. Other rounds are not saved."""
+    weights = round_data["weights"]
+
+    if not isinstance(weights, dict):
+        return True
+
+    return any(
+        part is not None for parts in weights.values() for part in parts
+    )
+
+
+def _cutting_rounds_error(
+    state: AppState,
     cutting_rounds: list[dict[str, object]],
-) -> tuple[str, dict[str, object]] | None:
+) -> str | None:
+    if not any(_is_played(round_data) for round_data in cutting_rounds):
+        return text("cutting.no_weights")
+
     for index, round_data in enumerate(cutting_rounds, start=1):
+        if not _is_played(round_data):
+            continue
+
         weights = round_data["weights"]
 
         if not isinstance(weights, dict):
-            return ("cutting.invalid_weights", {"number": index})
+            return text("cutting.invalid_weights", number=index)
 
-        if len(complete_cutting_weights(weights)) != len(weights):
-            return ("cutting.missing_weights", {"number": index})
+        complete = complete_cutting_weights(weights)
+        incomplete = [team_id for team_id in weights if team_id not in complete]
+
+        if incomplete:
+            return text(
+                "cutting.missing_weights",
+                number=index,
+                teams=plain_team_names(state.teams, incomplete),
+            )
 
     return None
 

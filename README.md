@@ -20,6 +20,10 @@ The app stores its state in `data/state.json` and writes timestamped backups to
 `data/backups/` after saves. If `data/state.json` is ever damaged, the app offers
 to restore the latest readable backup and keeps the damaged file as a copy.
 
+The `data` folder is always the one in this project, no matter where the app is
+started from. Set the environment variable `GAME_NIGHT_DATA_DIR` to use another
+folder.
+
 Several browser windows can be open at once, for example a laptop for input and
 a large screen that shows the scoreboard. The scoreboard refreshes by itself.
 

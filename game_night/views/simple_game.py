@@ -79,7 +79,7 @@ def _save_simple_game(
     state: AppState,
     game_name: str,
     input_mode: str,
-    inputs: dict[str, int],
+    inputs: dict[str, int | None],
     point_direction: str = "score",
 ) -> None:
     normalized_name = game_name.strip()
@@ -96,7 +96,7 @@ def _save_simple_game(
         )
 
         if not validation.is_valid:
-            st.error(validation_message(validation))
+            st.error(validation_message(validation, state.teams))
             return
 
         game_points = {}
