@@ -18,6 +18,9 @@ from game_night.views.drafts import (
     language_changed,
     mark_rendered,
 )
+from game_night.views.higher_lower_game import (
+    render_add_higher_lower_game_result,
+)
 from game_night.views.history import render_game_history
 from game_night.views.multi_round_game import (
     render_add_multi_round_game_result,
@@ -47,6 +50,10 @@ PAGES = {
         render_add_multi_round_game_result,
     ),
     "cutting_game": Page("nav.cutting_game", render_add_cutting_game_result),
+    "higher_lower_game": Page(
+        "nav.higher_lower_game",
+        render_add_higher_lower_game_result,
+    ),
     "history": Page("nav.history", render_game_history),
 }
 

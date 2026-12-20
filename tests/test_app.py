@@ -799,3 +799,239 @@ def test_damaged_state_can_be_replaced_by_a_new_game_night() -> None:
 
     assert load_state() == AppState()
     assert len(list(STATE_PATH.parent.glob("damaged_*.json"))) == 1
+
+
+HL_WORDS = "Everest; 8849\nK2; 8611\nMont Blanc; 4806\nZugspitze; 2962\n"
+
+
+def _load_word_list(app: AppTest, number: int, words: str) -> AppTest:
+    # AppTest cannot upload files. This is what the upload stores.
+    app.session_state[f"higher_lower_set_{number}_file"] = {
+        "name": "Mountains.csv",
+        "text": words,
+    }
+    return app.run()
+
+
+def _start_higher_lower(words: str = HL_WORDS, rounds: int = 1) -> AppTest:
+    app = _open("higher_lower_game")
+    app.number_input(key="higher_lower_round_count").set_value(rounds).run()
+
+    for number in range(1, rounds + 1):
+        _load_word_list(app, number, words)
+
+    return _click(app, "Start game")
+
+
+def _hl_round(app: AppTest):
+    return app.session_state["higher_lower_game"].current_round
+
+
+def _guess(app: AppTest, correct: bool) -> AppTest:
+    turn = _hl_round(app).current_turn()
+    higher = turn.new.value >= turn.known.value
+    _click(app, "Higher" if higher == correct else "Lower")
+    return app
+
+
+def test_higher_lower_lines_that_cannot_be_read_are_explained() -> None:
+    app = _open("higher_lower_game")
+    _load_word_list(app, 1, "Everest; 8849\nK2; 8.611,5\n")
+
+    # File names are escaped for Markdown.
+    assert [error.replace("\\", "") for error in _errors(app)] == [
+        "Mountains: Mountains.csv, line 2: \"8.611,5\" is not a number. "
+        "Write digits with at most one decimal point or comma, for example "
+        "1234.5 or 1234,5."
+    ]
+    start = next(button for button in app.button if button.label == "Start game")
+    assert start.disabled
+
+
+def test_higher_lower_word_list_values_are_not_shown() -> None:
+    app = _open("higher_lower_game")
+    _load_word_list(app, 1, HL_WORDS)
+
+    shown = " ".join(
+        [item.value for item in app.markdown]
+        + [item.value for item in app.success]
+        + [item.value for item in app.caption]
+    )
+    assert "Mountains.csv: 4 words loaded." in shown.replace("\\", "")
+    assert "8849" not in shown
+
+
+def test_a_word_list_can_be_removed() -> None:
+    app = _open("higher_lower_game")
+    _load_word_list(app, 1, HL_WORDS)
+
+    _click(app, "Remove word list")
+
+    assert app.session_state["higher_lower_set_1_file"] is None
+    assert not app.success
+
+
+def test_higher_lower_game_is_played_and_saved() -> None:
+    app = _start_higher_lower()
+    # Without saved games, the leaderboard order is alphabetical.
+    assert _hl_round(app).team_order == ("a", "b", "c")
+
+    _guess(app, correct=False)
+    assert "Wrong! Alpha is out." in _errors(app)
+    _click(app, "Next team")
+    _guess(app, correct=True)
+    _click(app, "Next team")
+    _guess(app, correct=False)
+
+    assert _hl_round(app).is_finished()
+    _click(app, "End Game and Save Result")
+
+    game = load_state().games[0]
+    assert game.mode == "higher_lower"
+    assert game.name == "Higher / Lower"
+    assert game.ranking == {"b": 1, "c": 2, "a": 3}
+    assert game.awarded_points == {"b": 2, "c": 1, "a": 0}
+    assert game.details["higher_lower_sets"][0]["ranking"] == game.ranking
+    assert "higher_lower_game" not in app.session_state
+
+
+def test_higher_lower_value_is_hidden_until_revealed() -> None:
+    app = _start_higher_lower()
+    new = _hl_round(app).current_turn().new
+    shown = f"{new.value:,}"
+
+    cards = "".join(item.value for item in app.markdown)
+    assert new.word in cards
+    assert shown not in cards
+
+    _guess(app, correct=True)
+
+    cards = "".join(item.value for item in app.markdown)
+    assert shown in cards
+
+
+def test_higher_lower_game_survives_switching_views() -> None:
+    app = _start_higher_lower()
+    _guess(app, correct=True)
+    _click(app, "Next team")
+
+    _switch(app, "scoreboard")
+    _switch(app, "higher_lower_game")
+
+    assert len(_hl_round(app).guesses) == 1
+
+
+def test_higher_lower_guess_can_be_undone() -> None:
+    app = _start_higher_lower()
+    _guess(app, correct=False)
+
+    _click(app, "Take back last guess")
+
+    assert _hl_round(app).guesses == ()
+    assert _hl_round(app).active_team_ids() == ["a", "b", "c"]
+
+
+def test_abandoning_higher_lower_keeps_the_word_sets() -> None:
+    app = _start_higher_lower()
+
+    _click(app, "Abandon game")
+
+    assert app.session_state["higher_lower_set_1_file"]["text"] == HL_WORDS
+    assert load_state().games == []
+
+
+def test_higher_lower_rounds_add_up() -> None:
+    app = _start_higher_lower(rounds=2)
+
+    # Alpha and Beta are out, Gamma wins the first round.
+    _guess(app, correct=False)
+    _click(app, "Next team")
+    _guess(app, correct=False)
+    _click(app, "Next round")
+    # Alpha wins the second round, Gamma is out last.
+    _guess(app, correct=True)
+    _click(app, "Next team")
+    _guess(app, correct=False)
+    _click(app, "Next team")
+    _guess(app, correct=False)
+    _click(app, "End Game and Save Result")
+
+    game = load_state().games[0]
+    assert game.rounds == [{"c": 2, "b": 1, "a": 0}, {"a": 2, "c": 1, "b": 0}]
+    assert game.game_points == {"a": 2, "b": 1, "c": 3}
+    assert game.ranking == {"c": 1, "a": 2, "b": 3}
+
+
+def test_higher_lower_rounds_are_named_after_their_file() -> None:
+    app = _start_higher_lower()
+
+    game = app.session_state["higher_lower_game"]
+    assert (game.name, game.rounds[0].name) == ("", "Mountains")
+    assert "Round 1 of 1: Mountains" in [item.value for item in app.subheader]
+
+
+def test_higher_lower_rounds_are_named_after_the_value_header() -> None:
+    app = _start_higher_lower("Mountain;Height in m\n" + HL_WORDS)
+
+    assert _hl_round(app).name == "Height in m"
+    assert len(_hl_round(app).items) == 4
+
+
+def test_higher_lower_bad_values_are_escaped() -> None:
+    app = _open("higher_lower_game")
+    _load_word_list(app, 1, "Everest; 8849\nK2; *8611*\n")
+
+    assert r"\*8611\*" in _errors(app)[0]
+
+
+def test_higher_lower_teams_still_in_tie_when_the_words_run_out() -> None:
+    app = _start_higher_lower("Everest; 8849\nK2; 8611\n")
+    _guess(app, correct=True)
+
+    assert "No words are left. The teams still in share first place." in [
+        item.value for item in app.info
+    ]
+    assert _hl_round(app).ranking() == {"a": 1, "b": 1, "c": 1}
+
+
+def test_higher_lower_default_game_name_follows_the_language() -> None:
+    # AppTest cannot click after switching the language, so this checks that
+    # no default name is stored when the game starts.
+    app = _start_higher_lower()
+
+    assert app.session_state["higher_lower_game"].name == ""
+
+
+def test_higher_lower_skipped_header_is_named() -> None:
+    app = _open("higher_lower_game")
+    _load_word_list(app, 1, "Mountain;Height in m\n" + HL_WORDS)
+
+    assert "Skipped header: Mountain; Height in m" in app.success[0].value
+
+
+@pytest.mark.parametrize(
+    ("teams", "expected"),
+    [
+        # Delta was added during the game and is ranked last.
+        ([*TEAMS, Team(id="d", name="Delta")], {"b": 1, "c": 2, "a": 3, "d": 4}),
+        # Alpha was removed during the game.
+        (TEAMS[1:], {"b": 1, "c": 2}),
+    ],
+)
+def test_higher_lower_can_be_saved_after_the_teams_changed(
+    teams, expected
+) -> None:
+    app = _start_higher_lower()
+    save_state(AppState(teams=teams))
+    app.run()
+
+    assert app.warning[0].value.startswith("The teams were changed")
+
+    _guess(app, correct=False)
+    _click(app, "Next team")
+    _guess(app, correct=True)
+    _click(app, "Next team")
+    _guess(app, correct=False)
+    _click(app, "End Game and Save Result")
+
+    assert load_state().games[0].ranking == expected

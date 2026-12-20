@@ -262,6 +262,83 @@ h1 {
     white-space: nowrap;
 }
 
+.hl-teams {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.hl-team {
+    align-items: center;
+    background: var(--secondary-background-color);
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-left: 0.35rem solid var(--team-color);
+    border-radius: var(--base-radius, 0.5rem);
+    color: var(--text-color);
+    display: inline-flex;
+    font-weight: 700;
+    gap: 0.45rem;
+    padding: 0.35rem 0.7rem;
+}
+
+.hl-team-current {
+    background:
+        var(--blue-background-color, rgba(37, 99, 235, 0.16));
+    outline: 2px solid var(--primary-color, #2563eb);
+}
+
+.hl-team-out {
+    opacity: 0.45;
+    text-decoration: line-through;
+}
+
+.hl-cards {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 1rem;
+}
+
+.hl-card {
+    background: var(--secondary-background-color);
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-radius: var(--base-radius, 0.5rem);
+    box-shadow: 0 0.35rem 1.1rem rgba(0, 0, 0, 0.12);
+    color: var(--text-color);
+    padding: 1.5rem 1.2rem;
+    text-align: center;
+}
+
+.hl-card-new {
+    border: 2px dashed var(--primary-color, #2563eb);
+}
+
+.hl-card-revealed {
+    border-style: solid;
+}
+
+.hl-word {
+    font-size: 1.6rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.hl-value {
+    font-size: 2.6rem;
+    font-weight: 800;
+    margin-top: 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+.hl-unit {
+    font-size: 1.2rem;
+    font-weight: 600;
+    opacity: 0.75;
+}
+
 /*
  * The layout depends on the available width, not on the window width: the
  * sidebar and the columns can leave little room even in a wide window.
@@ -288,6 +365,12 @@ h1 {
 
     .cutting-stats {
         text-align: left;
+    }
+}
+
+@container (max-width: 26rem) {
+    .hl-cards {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
