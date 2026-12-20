@@ -9,7 +9,7 @@ from game_night.scoring import (
     sum_round_scores,
     validate_competition_ranking,
 )
-from game_night.views.common import text, validation_message
+from game_night.views.common import plain_team_names, text, validation_message
 from game_night.views.inputs import (
     game_columns,
     input_mode_label,
@@ -18,6 +18,7 @@ from game_night.views.inputs import (
     point_mode_caption,
     ranking_inputs,
     round_selection,
+    teams_without_points,
 )
 from game_night.views.saving import save_game_result
 from game_night.views.scoreboard import render_compact_scoreboard
@@ -91,7 +92,7 @@ def _round_point_inputs(
     key_prefix: str,
     round_count: int,
     active_round: int,
-) -> list[dict[str, int]]:
+) -> list[dict[str, int | None]]:
     rounds = []
 
     for index in range(1, round_count + 1):
@@ -150,6 +151,13 @@ def _save_multi_round_game(
             st.error(text("game.invalid_point_scoring_input"))
             return
 
+        error = _rounds_error(state, rounds)
+
+        if error:
+            st.error(error)
+            return
+
+        rounds = [points for points in rounds if _is_played(points)]
         point_direction = raw_point_direction
         game_points = sum_round_scores(rounds, team_ids)
         ranking = ranking_from_scores(
@@ -170,3 +178,28 @@ def _save_multi_round_game(
         awarded_points=points,
     )
     save_game_result(state, game)
+
+
+def _is_played(points: dict[str, int | None]) -> bool:
+    """Return whether any points were entered. Other rounds are not saved."""
+    return any(value is not None for value in points.values())
+
+
+def _rounds_error(
+    state: AppState,
+    rounds: list[dict[str, int | None]],
+) -> str | None:
+    if not any(_is_played(points) for points in rounds):
+        return text("game.no_points")
+
+    for number, points in enumerate(rounds, start=1):
+        missing = teams_without_points(points)
+
+        if _is_played(points) and missing:
+            return text(
+                "game.missing_round_points",
+                number=number,
+                teams=plain_team_names(state.teams, missing),
+            )
+
+    return None

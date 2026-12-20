@@ -8,7 +8,7 @@ from game_night.scoring import (
     ranking_from_scores,
     validate_competition_ranking,
 )
-from game_night.views.common import text, validation_message
+from game_night.views.common import plain_team_names, text, validation_message
 from game_night.views.inputs import (
     game_columns,
     input_mode_label,
@@ -16,6 +16,7 @@ from game_night.views.inputs import (
     point_inputs,
     point_mode_caption,
     ranking_inputs,
+    teams_without_points,
 )
 from game_night.views.saving import save_game_result
 from game_night.views.scoreboard import render_compact_scoreboard
@@ -102,6 +103,17 @@ def _save_simple_game(
         game_points = {}
         stored_input_mode = "rank"
     else:
+        missing = teams_without_points(inputs)
+
+        if missing:
+            st.error(
+                text(
+                    "game.missing_points",
+                    teams=plain_team_names(state.teams, missing),
+                )
+            )
+            return
+
         ranking = ranking_from_scores(
             inputs,
             higher_is_better=point_direction == "score",

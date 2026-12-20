@@ -40,7 +40,7 @@ def render_game_history(state: AppState) -> None:
                 if game_points is not None:
                     detail = (
                         f" - {text('history.game_points')}: "
-                        f"{game_points:g}"
+                        f"{game_points}"
                     )
 
                 st.write(

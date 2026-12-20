@@ -73,6 +73,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "game.end_and_save": "End Game and Save Result",
         "game.name_empty": "Game name cannot be empty.",
+        "game.missing_points": (
+            "Points are missing for: {teams}. Enter 0 for a team without "
+            "points."
+        ),
+        "game.missing_round_points": (
+            "Points are missing in round {number} for: {teams}. Enter 0 for a "
+            "team without points."
+        ),
+        "game.no_points": (
+            "Enter the points of at least one round before saving."
+        ),
         "game.teams_changed": (
             "The teams were changed in another window. Check the inputs and "
             "save again."
@@ -266,6 +277,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "game.end_and_save": "Spiel beenden und Ergebnis speichern",
         "game.name_empty": "Der Spielname darf nicht leer sein.",
+        "game.missing_points": (
+            "Es fehlen Punkte für: {teams}. Gib 0 ein, wenn ein Team keine "
+            "Punkte hat."
+        ),
+        "game.missing_round_points": (
+            "In Runde {number} fehlen Punkte für: {teams}. Gib 0 ein, wenn ein "
+            "Team keine Punkte hat."
+        ),
+        "game.no_points": (
+            "Gib vor dem Speichern die Punkte von mindestens einer Runde ein."
+        ),
         "game.teams_changed": (
             "Die Teams wurden in einem anderen Fenster geändert. Prüfe die "
             "Eingaben und speichere erneut."

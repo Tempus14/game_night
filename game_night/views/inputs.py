@@ -68,17 +68,27 @@ def ranking_inputs(
     return ranks
 
 
-def point_inputs(state: AppState, key_prefix: str) -> dict[str, int]:
+def point_inputs(
+    state: AppState,
+    key_prefix: str,
+) -> dict[str, int | None]:
     points = {}
 
     for team in state.teams:
+        # Starts empty, so that a forgotten team is not saved with 0 points.
+        # That would even win a game with penalty points.
         points[team.id] = st.number_input(
             plain(team.name),
+            value=None,
             step=1,
             key=f"{key_prefix}_{team.id}",
         )
 
     return points
+
+
+def teams_without_points(points: dict[str, int | None]) -> list[str]:
+    return [team_id for team_id, value in points.items() if value is None]
 
 
 def point_direction_input(key: str) -> str:

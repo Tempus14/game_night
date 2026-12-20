@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -5,7 +6,8 @@ from streamlit.testing.v1 import AppTest
 
 from game_night import storage
 from game_night.models import AppState, GameResult, Team
-from game_night.storage import STATE_PATH, load_state, save_state
+from game_night.storage import BACKUP_DIR, STATE_PATH, load_state, save_state
+from game_night.views import saving
 
 
 APP_PATH = Path(__file__).parent.parent / "app.py"
@@ -133,6 +135,79 @@ def test_reducing_rounds_keeps_a_valid_active_round() -> None:
     assert app.radio(key="multi_round_active_round").value == 2
 
 
+@pytest.mark.parametrize(
+    ("view", "input_key"),
+    [
+        ("multi_round_game", "multi_round_points_3_a"),
+        ("cutting_game", "cutting_3_a_a"),
+    ],
+)
+def test_inputs_survive_lowering_the_round_count(view, input_key) -> None:
+    mode = view.removesuffix("_game")
+    app = _open(view)
+    app.number_input(key=input_key).set_value(7).run()
+
+    app.number_input(key=f"{mode}_round_count").set_value(2).run()
+    app.run()
+    app.number_input(key=f"{mode}_round_count").set_value(3).run()
+
+    assert app.number_input(key=input_key).value == 7
+
+
+def test_hidden_inputs_survive_switching_views() -> None:
+    app = _open("multi_round_game")
+    app.number_input(key="multi_round_points_3_a").set_value(7).run()
+    app.number_input(key="multi_round_round_count").set_value(2).run()
+
+    _switch(app, "scoreboard")
+    _switch(app, "multi_round_game")
+    app.number_input(key="multi_round_round_count").set_value(3).run()
+
+    assert app.number_input(key="multi_round_points_3_a").value == 7
+
+
+def test_points_survive_switching_the_input_mode() -> None:
+    app = _open("simple_game")
+    app.radio(key="simple_point_direction").set_value("penalty").run()
+    app.number_input(key="simple_points_a").set_value(7).run()
+
+    app.radio(key="simple_input_mode").set_value("rank").run()
+    app.radio(key="simple_input_mode").set_value("points").run()
+
+    assert app.number_input(key="simple_points_a").value == 7
+    assert app.radio(key="simple_point_direction").value == "penalty"
+
+
+def test_hidden_inputs_are_cleared_after_saving() -> None:
+    app = _open("simple_game")
+    app.radio(key="simple_input_mode").set_value("rank").run()
+    app.number_input(key="simple_rank_a").set_value(3).run()
+    app.radio(key="simple_input_mode").set_value("points").run()
+
+    _save_simple_game(app, "Darts")
+
+    assert "simple_rank_a" not in app.session_state
+
+
+def test_inputs_hidden_while_saving_are_cleared() -> None:
+    app = _open("multi_round_game")
+    app.text_input(key="multi_round_game_name").set_value("Quiz")
+
+    for number in (1, 3):
+        for points, team in enumerate(TEAMS):
+            key = f"multi_round_points_{number}_{team.id}"
+            app.number_input(key=key).set_value(points)
+
+    app.run()
+
+    # Streamlit can handle the new round count and the click in one run.
+    app.number_input(key="multi_round_round_count").set_value(2)
+    _click(app, "End Game and Save Result")
+
+    assert [game.name for game in load_state().games] == ["Quiz"]
+    assert "multi_round_points_3_a" not in app.session_state
+
+
 def test_kept_rank_is_reported_after_a_team_was_removed() -> None:
     app = _open("simple_game")
     app.text_input(key="simple_game_name").set_value("Darts")
@@ -168,11 +243,71 @@ def test_a_forgotten_rank_is_not_taken_for_a_tie(view) -> None:
     assert load_state().games[0].ranking == {"a": 1, "b": 2, "c": 3}
 
 
+@pytest.mark.parametrize("direction", ["score", "penalty"])
+def test_forgotten_points_are_not_taken_for_zero(direction) -> None:
+    app = _open("simple_game")
+    app.text_input(key="simple_game_name").set_value("Darts")
+    app.radio(key="simple_point_direction").set_value(direction)
+    app.number_input(key="simple_points_a").set_value(5)
+    app.number_input(key="simple_points_b").set_value(8)
+
+    _click(app, "Save result")
+
+    assert _errors(app) == [
+        "Points are missing for: Gamma. Enter 0 for a team without points."
+    ]
+    assert load_state().games == []
+
+    app.number_input(key="simple_points_c").set_value(0)
+    _click(app, "Save result")
+
+    expected = {
+        "score": {"a": 2, "b": 1, "c": 3},
+        "penalty": {"a": 2, "b": 3, "c": 1},
+    }
+    assert load_state().games[0].ranking == expected[direction]
+
+
+def test_forgotten_points_in_a_round_are_reported() -> None:
+    app = _open("multi_round_game")
+    app.text_input(key="multi_round_game_name").set_value("Quiz")
+    app.radio(key="multi_round_point_direction").set_value("penalty")
+
+    _click(app, "End Game and Save Result")
+
+    assert _errors(app) == [
+        "Enter the points of at least one round before saving."
+    ]
+
+    for team_id, points in {"a": 5, "b": 8, "c": 9}.items():
+        app.number_input(key=f"multi_round_points_1_{team_id}").set_value(points)
+
+    app.number_input(key="multi_round_points_2_a").set_value(1)
+    app.number_input(key="multi_round_points_2_b").set_value(0)
+    _click(app, "End Game and Save Result")
+
+    assert _errors(app) == [
+        "Points are missing in round 2 for: Gamma. Enter 0 for a team "
+        "without points."
+    ]
+    assert load_state().games == []
+
+    app.number_input(key="multi_round_points_2_c").set_value(2)
+    _click(app, "End Game and Save Result")
+
+    # The third round was not played.
+    game = load_state().games[0]
+    assert game.rounds == [{"a": 5, "b": 8, "c": 9}, {"a": 1, "b": 0, "c": 2}]
+    assert game.game_points == {"a": 6, "b": 8, "c": 11}
+    assert game.ranking == {"a": 1, "b": 2, "c": 3}
+
+
 def test_negative_points_can_be_saved() -> None:
     app = _open("simple_game")
     app.text_input(key="simple_game_name").set_value("Quiz")
     app.number_input(key="simple_points_a").set_value(-5)
     app.number_input(key="simple_points_b").set_value(3)
+    app.number_input(key="simple_points_c").set_value(0)
 
     _click(app, "Save result")
 
@@ -186,6 +321,13 @@ def _block_state_file(monkeypatch) -> None:
         raise PermissionError
 
     monkeypatch.setattr(storage.Path, "replace", fail)
+
+
+def _block_backups(monkeypatch) -> None:
+    def fail(*args) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(storage.shutil, "copy2", fail)
 
 
 def test_a_blocked_state_file_is_explained(monkeypatch) -> None:
@@ -219,16 +361,59 @@ def test_a_blocked_state_file_is_explained_when_removing_a_team(
 
 
 def test_a_failed_backup_does_not_save_a_game_twice(monkeypatch) -> None:
-    def fail(*args) -> None:
-        raise PermissionError
-
     app = _open("simple_game")
-    monkeypatch.setattr(storage.shutil, "copy2", fail)
+    _block_backups(monkeypatch)
 
     _save_simple_game(app, "Darts")
 
     assert app.radio(key="selected_view").value == "scoreboard"
     assert [game.name for game in load_state().games] == ["Darts"]
+
+
+def _save_button() -> None:
+    import streamlit as st
+
+    from game_night.models import GameResult
+    from game_night.views.saving import _commit_game_result
+
+    name = st.session_state.get("name", "Darts")
+
+    if st.button("Save"):
+        ranking = {"a": 1, "b": 2, "c": 3}
+        points = {"a": 2, "b": 1, "c": 0}
+        _commit_game_result(GameResult.create(name, "simple", ranking, points))
+
+
+def test_a_double_click_saves_a_game_once() -> None:
+    # AppTest cannot reopen a game view after saving, so these tests click a
+    # button that saves the same inputs again.
+    app = AppTest.from_function(_save_button).run()
+
+    _click(app, "Save")
+    _click(app, "Save")
+
+    assert [game.name for game in load_state().games] == ["Darts"]
+    assert not app.error
+
+
+def test_a_different_game_can_be_saved_right_away() -> None:
+    app = AppTest.from_function(_save_button).run()
+    _click(app, "Save")
+    app.session_state["name"] = "Quiz"
+
+    _click(app, "Save")
+
+    assert [game.name for game in load_state().games] == ["Darts", "Quiz"]
+
+
+def test_the_same_result_can_be_saved_again_later(monkeypatch) -> None:
+    monkeypatch.setattr(saving, "DOUBLE_CLICK_SECONDS", 0)
+    app = AppTest.from_function(_save_button).run()
+
+    _click(app, "Save")
+    _click(app, "Save")
+
+    assert [game.name for game in load_state().games] == ["Darts", "Darts"]
 
 
 def test_two_windows_do_not_overwrite_each_other() -> None:
@@ -345,6 +530,9 @@ def test_saving_a_tie_asks_first() -> None:
     app = _open("simple_game")
     app.text_input(key="simple_game_name").set_value("Darts")
 
+    for team in TEAMS:
+        app.number_input(key=f"simple_points_{team.id}").set_value(0)
+
     _click(app, "Save result")
 
     assert "Tie handling" in [item.label for item in app.radio]
@@ -377,6 +565,202 @@ def test_tie_can_be_resolved() -> None:
     game = load_state().games[0]
     assert game.ranking == {"a": 2, "b": 1, "c": 3}
     assert game.awarded_points == {"a": 1, "b": 2, "c": 0}
+
+
+def _save_two_games() -> AppState:
+    ranking = {"a": 1, "b": 2, "c": 3}
+    points = {"a": 2, "b": 1, "c": 0}
+    games = [
+        GameResult("game_1", "Darts", "simple", ranking, points),
+        GameResult("game_2", "Quiz", "simple", ranking, points),
+    ]
+    state = AppState(teams=TEAMS, games=games)
+    save_state(state)
+    return state
+
+
+def _forget_backups() -> None:
+    """Remove the backups that saving the test data has written."""
+    shutil.rmtree(BACKUP_DIR)
+
+
+def _backup_states() -> list[AppState]:
+    return [load_state(path) for path in BACKUP_DIR.glob("state_*.json")]
+
+
+# Like the tie dialog, the next two dialogs are rendered directly.
+
+
+def _delete_dialog_content() -> None:
+    from game_night.storage import load_state
+    from game_night.views.history import _delete_game_dialog
+
+    _delete_game_dialog(load_state(), "game_1")
+
+
+def _reset_dialog_content() -> None:
+    from game_night.views.drafts import discard_finished_drafts
+    from game_night.views.teams import _reset_session_dialog
+
+    discard_finished_drafts()
+    _reset_session_dialog()
+
+
+def _open_reset_dialog(choice: str) -> AppTest:
+    app = AppTest.from_function(_reset_dialog_content)
+    app.session_state["simple_game_name"] = "Unsaved"
+    app.run()
+    return app.radio[0].set_value(choice).run()
+
+
+def test_deleting_a_game_asks_first() -> None:
+    saved = _save_two_games()
+    app = _open("history")
+
+    app.button(key="delete_game_game_1").click().run()
+
+    assert not app.exception
+    assert "Remove `Darts` from the game history?" in [
+        item.value for item in app.markdown
+    ]
+    assert load_state() == saved
+
+
+def test_only_the_confirmed_game_is_deleted() -> None:
+    saved = _save_two_games()
+    _forget_backups()
+    app = AppTest.from_function(_delete_dialog_content).run()
+
+    _click(app, "Remove entry")
+
+    assert load_state() == AppState(teams=TEAMS, games=saved.games[1:])
+    assert saved in _backup_states()
+
+
+def test_deleting_a_game_can_be_cancelled() -> None:
+    saved = _save_two_games()
+    app = AppTest.from_function(_delete_dialog_content).run()
+
+    _click(app, "Cancel")
+
+    assert load_state() == saved
+
+
+def test_deleting_keeps_a_game_that_another_window_saved() -> None:
+    saved = _save_two_games()
+    app = AppTest.from_function(_delete_dialog_content).run()
+    ranking = {"a": 1, "b": 2, "c": 3}
+    new_game = GameResult("game_3", "Chess", "simple", ranking, {"a": 2})
+    save_state(AppState(teams=TEAMS, games=[*saved.games, new_game]))
+
+    _click(app, "Remove entry")
+
+    assert [game.name for game in load_state().games] == ["Quiz", "Chess"]
+
+
+def test_deleting_a_game_that_is_already_gone_is_explained() -> None:
+    app = AppTest.from_function(_delete_dialog_content).run()
+
+    assert not app.exception
+    assert _errors(app) == ["This game entry no longer exists."]
+
+
+def test_nothing_is_deleted_without_a_backup(monkeypatch) -> None:
+    saved = _save_two_games()
+    app = AppTest.from_function(_delete_dialog_content).run()
+    _block_backups(monkeypatch)
+
+    _click(app, "Remove entry")
+
+    assert load_state() == saved
+    assert len(app.error) == 1
+    assert app.error[0].value.startswith("Nothing was saved or changed")
+
+
+def test_resetting_asks_first() -> None:
+    saved = _save_two_games()
+
+    app = _click(_open("teams"), "Reset Game Night Session")
+
+    assert "Choose what to reset." in [item.label for item in app.radio]
+    assert load_state() == saved
+
+
+@pytest.mark.parametrize(
+    ("choice", "expected"),
+    [
+        ("results", AppState(teams=TEAMS)),
+        ("all", AppState()),
+    ],
+)
+def test_reset_removes_what_was_chosen(choice, expected) -> None:
+    saved = _save_two_games()
+    _forget_backups()
+    app = _open_reset_dialog(choice)
+
+    _click(app, "Apply selection")
+
+    assert load_state() == expected
+    assert saved in _backup_states()
+    assert "simple_game_name" not in app.session_state
+
+
+@pytest.mark.parametrize(
+    ("choice", "button"),
+    [
+        ("continue", "Apply selection"),
+        ("results", "Cancel"),
+        ("all", "Cancel"),
+    ],
+)
+def test_reset_can_be_cancelled(choice, button) -> None:
+    saved = _save_two_games()
+    app = _open_reset_dialog(choice)
+
+    _click(app, button)
+
+    assert load_state() == saved
+    assert app.session_state["simple_game_name"] == "Unsaved"
+
+
+def test_reset_changes_nothing_by_default() -> None:
+    saved = _save_two_games()
+    app = AppTest.from_function(_reset_dialog_content).run()
+
+    _click(app, "Apply selection")
+
+    assert load_state() == saved
+
+
+@pytest.mark.parametrize("choice", ["results", "all"])
+def test_nothing_is_reset_without_a_backup(monkeypatch, choice) -> None:
+    saved = _save_two_games()
+    app = _open_reset_dialog(choice)
+    _block_backups(monkeypatch)
+
+    _click(app, "Apply selection")
+
+    assert load_state() == saved
+    assert len(app.error) == 1
+    assert app.error[0].value.startswith("Nothing was saved or changed")
+    assert app.session_state["simple_game_name"] == "Unsaved"
+
+
+def test_history_shows_large_points_exactly() -> None:
+    game = GameResult.create(
+        "Pinball",
+        "simple",
+        ranking={"a": 1, "b": 2, "c": 3},
+        awarded_points={"a": 2, "b": 1, "c": 0},
+        game_points={"a": 1234567, "b": 1234566, "c": 0},
+    )
+    save_state(AppState(teams=TEAMS, games=[game]))
+
+    app = _open("history")
+
+    lines = [item.value for item in app.markdown]
+    assert "#1 - Alpha - 2 evening points - game points: 1234567" in lines
+    assert "#2 - Beta - 1 evening points - game points: 1234566" in lines
 
 
 def test_every_view_handles_markdown_in_names() -> None:

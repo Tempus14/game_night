@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from time import monotonic
+from typing import Any
 
 import streamlit as st
 
@@ -24,6 +26,10 @@ from game_night.views.common import (
 from game_night.views.drafts import finish_drafts
 
 
+# The second click of a double-click runs the save again with the same inputs.
+DOUBLE_CLICK_SECONDS = 2
+
+
 def save_game_result(state: AppState, game: GameResult) -> None:
     if tied_rank_groups(game.ranking):
         open_dialog(
@@ -38,18 +44,38 @@ def save_game_result(state: AppState, game: GameResult) -> None:
 
 
 def _commit_game_result(game: GameResult) -> None:
+    # Looked up before saving and only changed in place afterwards: Streamlit
+    # can interrupt a run for the next click whenever it uses the session state.
+    last_save = st.session_state.setdefault("_last_save", {})
+
+    if not _is_double_click(game, last_save):
+        if not _add_game(game):
+            return
+
+        last_save.update(game=game, time=monotonic())
+
+    finish_drafts(game.mode)
+    st.session_state["_target_view"] = "scoreboard"
+    st.rerun()
+
+
+def _is_double_click(game: GameResult, last_save: dict[str, Any]) -> bool:
+    if not last_save:
+        return False
+
+    # Every click creates a new id.
+    same_result = replace(game, id=last_save["game"].id) == last_save["game"]
+    return same_result and monotonic() - last_save["time"] < DOUBLE_CLICK_SECONDS
+
+
+def _add_game(game: GameResult) -> bool:
     def add_game(state: AppState) -> AppState:
         if {team.id for team in state.teams} != set(game.ranking):
             raise StateChangeError("game.teams_changed")
 
         return replace(state, games=[*state.games, game])
 
-    if not change_state(add_game):
-        return
-
-    finish_drafts(game.mode)
-    st.session_state["_target_view"] = "scoreboard"
-    st.rerun()
+    return change_state(add_game)
 
 
 def _tie_resolution_dialog(
