@@ -16,6 +16,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.multi_round_game": "Add Multi-Round Game",
         "nav.cutting_game": "Add Cutting Game",
         "nav.higher_lower_game": "Add Higher / Lower Game",
+        "nav.name_one_more_game": "Add Name One More Game",
         "nav.history": "Game History",
         "scoreboard.empty": "Add teams before the first game.",
         "scoreboard.current_leader": "Current leader",
@@ -184,6 +185,73 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "hl.abandon_caption": (
             "Goes back to the setup. The word lists are kept, nothing is saved."
         ),
+        "nom.default_name": "Name One More",
+        "nom.setup_caption": (
+            "The host names a category, and the teams in turn name one more "
+            "thing that fits it. A team that repeats an answer, names "
+            "something wrong or runs out of time is out. The last team in "
+            "wins the round."
+        ),
+        "nom.team_order": "Team order",
+        "nom.order_leaderboard": "Last place first",
+        "nom.order_random": "Random",
+        "nom.order_leaderboard_caption": (
+            "The last-placed team goes first and the leading team goes last. "
+            "Going first is an advantage, because more answers are left. The "
+            "order is the same in every round."
+        ),
+        "nom.order_random_caption": (
+            "Every round gets its own random order."
+        ),
+        "nom.category": "Category",
+        "nom.category_placeholder": (
+            "for example rivers in Europe, or enter it when the round starts"
+        ),
+        "nom.turn_seconds": "Seconds per turn",
+        "nom.turn_seconds_help": "0 means no timer.",
+        "nom.letters": "Use each first letter once",
+        "nom.letters_help": (
+            "Every answer uses up its first letter. A letter that has been "
+            "used cannot be used again in this round."
+        ),
+        "nom.seconds_error": (
+            "{round}: The seconds per turn cannot be negative."
+        ),
+        "nom.start": "Start game",
+        "nom.round_heading": "Round {number} of {count}",
+        "nom.first_team": "{team} starts.",
+        "nom.start_round": "Start round",
+        "nom.turn": "{team}, name one more!",
+        "nom.valid": "✓ Valid",
+        "nom.out": "✗ Out",
+        "nom.letters_caption": (
+            "Click the first letter of a valid answer."
+        ),
+        "nom.no_letters_left": "All letters have been used.",
+        "nom.time_up": "Time!",
+        "nom.undo": "Take back last click",
+        "nom.winner": "{team} wins this round!",
+        "nom.ended_early": (
+            "The round was ended. The teams still in share first place."
+        ),
+        "nom.round_result": "Result of this round",
+        "nom.next_round": "Next round",
+        "nom.host_controls": "Host controls",
+        "nom.end_round": "End round now",
+        "nom.end_round_caption": (
+            "For example when the category is used up. The teams still in "
+            "share first place."
+        ),
+        "nom.abandon": "Abandon game",
+        "nom.abandon_caption": (
+            "Goes back to the setup. Nothing is saved."
+        ),
+        "nom.teams_changed": (
+            "The teams were changed after this game started. Removed teams "
+            "are left out when saving. Added teams do not play and are ranked "
+            "last."
+        ),
+        "nom.removed_team": "Removed team",
         "history.empty": "No games have been saved yet.",
         "history.mode_caption": "Mode: {mode} / {input_mode} input{suffix}",
         "history.game_points": "game points",
@@ -195,6 +263,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "history.mode.multi_round": "multi round",
         "history.mode.cutting": "cutting",
         "history.mode.higher_lower": "higher / lower",
+        "history.mode.name_one_more": "name one more",
         "history.mode.direct_ranking": "direct ranking",
         "history.input_mode.rank": "rank",
         "history.input_mode.points": "points",
@@ -293,6 +362,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.multi_round_game": "Mehrrundiges Spiel",
         "nav.cutting_game": "Schneidespiel",
         "nav.higher_lower_game": "Größer / Kleiner",
+        "nav.name_one_more_game": "Einer geht noch",
         "nav.history": "Spielverlauf",
         "scoreboard.empty": "Füge vor dem ersten Spiel Teams hinzu.",
         "scoreboard.current_leader": "Aktuelle Führung",
@@ -471,6 +541,74 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Zurück zur Vorbereitung. Die Wortlisten bleiben erhalten, es wird "
             "nichts gespeichert."
         ),
+        "nom.default_name": "Einer geht noch",
+        "nom.setup_caption": (
+            "Die Spielleitung nennt eine Kategorie, und die Teams nennen "
+            "reihum noch etwas, das dazu passt. Wer etwas wiederholt, etwas "
+            "Falsches nennt oder zu lange braucht, ist raus. Das letzte Team "
+            "gewinnt die Runde."
+        ),
+        "nom.team_order": "Reihenfolge der Teams",
+        "nom.order_leaderboard": "Letzter zuerst",
+        "nom.order_random": "Zufällig",
+        "nom.order_leaderboard_caption": (
+            "Das letztplatzierte Team beginnt, das führende Team ist zuletzt "
+            "dran. Wer früher dran ist, hat einen Vorteil, weil noch mehr "
+            "Antworten übrig sind. Die Reihenfolge gilt für alle Runden."
+        ),
+        "nom.order_random_caption": (
+            "Jede Runde bekommt ihre eigene, zufällige Reihenfolge."
+        ),
+        "nom.category": "Kategorie",
+        "nom.category_placeholder": (
+            "z. B. Flüsse in Europa, oder erst beim Rundenstart eintragen"
+        ),
+        "nom.turn_seconds": "Sekunden pro Zug",
+        "nom.turn_seconds_help": "0 heißt ohne Timer.",
+        "nom.letters": "Jeden Anfangsbuchstaben nur einmal",
+        "nom.letters_help": (
+            "Jede Antwort verbraucht ihren Anfangsbuchstaben. Ein benutzter "
+            "Buchstabe kann in dieser Runde nicht mehr verwendet werden."
+        ),
+        "nom.seconds_error": (
+            "{round}: Die Sekunden pro Zug dürfen nicht negativ sein."
+        ),
+        "nom.start": "Spiel starten",
+        "nom.round_heading": "Runde {number} von {count}",
+        "nom.first_team": "{team} beginnt.",
+        "nom.start_round": "Runde starten",
+        "nom.turn": "{team}, einer geht noch!",
+        "nom.valid": "✓ Gültig",
+        "nom.out": "✗ Raus",
+        "nom.letters_caption": (
+            "Klicke den Anfangsbuchstaben einer gültigen Antwort an."
+        ),
+        "nom.no_letters_left": "Alle Buchstaben sind verbraucht.",
+        "nom.time_up": "Zeit!",
+        "nom.undo": "Letzten Klick zurücknehmen",
+        "nom.winner": "{team} gewinnt diese Runde!",
+        "nom.ended_early": (
+            "Die Runde wurde beendet. Die Teams, die noch dabei sind, teilen "
+            "sich Platz 1."
+        ),
+        "nom.round_result": "Ergebnis dieser Runde",
+        "nom.next_round": "Nächste Runde",
+        "nom.host_controls": "Spielleitung",
+        "nom.end_round": "Runde jetzt beenden",
+        "nom.end_round_caption": (
+            "Zum Beispiel, wenn die Kategorie erschöpft ist. Die Teams, die "
+            "noch dabei sind, teilen sich Platz 1."
+        ),
+        "nom.abandon": "Spiel abbrechen",
+        "nom.abandon_caption": (
+            "Zurück zur Einrichtung. Es wird nichts gespeichert."
+        ),
+        "nom.teams_changed": (
+            "Die Teams wurden nach dem Start dieses Spiels geändert. "
+            "Entfernte Teams werden beim Speichern weggelassen. Neue Teams "
+            "spielen nicht mit und kommen auf den letzten Platz."
+        ),
+        "nom.removed_team": "Entferntes Team",
         "history.empty": "Es wurden noch keine Spiele gespeichert.",
         "history.mode_caption": "Modus: {mode} / Eingabe: {input_mode}{suffix}",
         "history.game_points": "Spielpunkte",
@@ -482,6 +620,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "history.mode.multi_round": "mehrrundig",
         "history.mode.cutting": "Schneiden",
         "history.mode.higher_lower": "Größer / Kleiner",
+        "history.mode.name_one_more": "Einer geht noch",
         "history.mode.direct_ranking": "direkte Platzierungen",
         "history.input_mode.rank": "Platz",
         "history.input_mode.points": "Punkte",

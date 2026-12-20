@@ -69,6 +69,7 @@ Each view has its own module in `game_night/views/`. To add a game with the mode
 - Support rank, score point and penalty point input.
 - Support the cutting game.
 - Play Higher / Lower live in the app, with one word list per round.
+- Play Name One More live in the app, a sudden-death game with a turn timer.
 - Switch the user interface between English and German.
 
 ## Higher / Lower
@@ -107,3 +108,28 @@ the game. A value is only sent to the browser once it is revealed.
 
 The running game is kept while switching views, but not when the page is
 reloaded.
+
+## Name One More
+
+In German the game is called "Einer geht noch". The host names a category, for
+example rivers in Europe, and the teams in turn name one more thing that fits
+it. A team that repeats an answer, names something wrong or runs out of time is
+out. The last team still in wins the round. The category can be entered in the
+setup or when the round starts.
+
+Each turn takes one click: **Valid** or **Out**. A misclick can be taken back.
+Each round can have a timer, which starts again for every turn. It runs in the
+browser and only shows when the time is up: the host still decides.
+
+A round can also use each first letter only once (A-Z and Ä, Ö, Ü). The host
+then clicks the first letter of a valid answer instead of **Valid**, and the
+letter cannot be clicked again in this round.
+
+By default the last-placed team goes first, because going first is an
+advantage: more answers are left. The teams can be shuffled for every round
+instead. The host can end a round early, for example when the category is used
+up. The teams still in then share the first place. Points are awarded as in
+Higher / Lower.
+
+The rules are in `game_night/sudden_death.py`, so that other sudden-death games
+can use them.

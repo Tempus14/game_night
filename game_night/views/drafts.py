@@ -16,6 +16,7 @@ GAME_MODES = (
     "multi_round",
     "cutting",
     "higher_lower",
+    "name_one_more",
 )
 
 
