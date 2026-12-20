@@ -339,6 +339,100 @@ h1 {
     opacity: 0.75;
 }
 
+/* Name One More */
+
+.nom-turn {
+    border-left: 0.5rem solid var(--team-color);
+    color: var(--text-color);
+    font-size: 2rem;
+    font-weight: 800;
+    margin: 0.5rem 0 1rem;
+    overflow-wrap: anywhere;
+    padding-left: 0.8rem;
+}
+
+.nom-timer {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.nom-timer-bar {
+    background: var(--secondary-background-color);
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-radius: 999px;
+    flex: 1;
+    height: 1rem;
+    overflow: hidden;
+}
+
+.nom-timer-fill {
+    background: var(--primary-color, #2563eb);
+    height: 100%;
+    transition: width 0.1s linear;
+    width: 100%;
+}
+
+.nom-timer-value {
+    color: var(--text-color);
+    font-size: 2.6rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    min-width: 4ch;
+    text-align: right;
+}
+
+.nom-timer-low .nom-timer-fill {
+    background: var(--red-color, #dc2626);
+}
+
+.nom-timer-low .nom-timer-value,
+.nom-timer-done .nom-timer-value {
+    color: var(--red-color, #dc2626);
+}
+
+.nom-timer-done .nom-timer-value {
+    animation: nom-blink 0.6s step-start infinite;
+}
+
+@keyframes nom-blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+/* Big buttons, so that each turn needs one sure click. */
+.st-key-nom_valid button,
+.st-key-nom_out button {
+    min-height: 4.5rem;
+}
+
+/* The label is Markdown, with its own font size. */
+.st-key-nom_valid button p,
+.st-key-nom_out button p {
+    font-size: 1.6rem;
+    font-weight: 800;
+}
+
+.st-key-nom_out button {
+    background: var(--red-color, #dc2626);
+    border-color: var(--red-color, #dc2626);
+    color: #fff;
+}
+
+.st-key-nom_letters button {
+    min-height: 3.2rem;
+    padding: 0;
+    width: 3.2rem;
+}
+
+.st-key-nom_letters button p {
+    font-size: 1.3rem;
+    font-weight: 800;
+}
+
 /*
  * The layout depends on the available width, not on the window width: the
  * sidebar and the columns can leave little room even in a wide window.

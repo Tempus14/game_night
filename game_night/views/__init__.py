@@ -25,6 +25,9 @@ from game_night.views.history import render_game_history
 from game_night.views.multi_round_game import (
     render_add_multi_round_game_result,
 )
+from game_night.views.name_one_more_game import (
+    render_add_name_one_more_game_result,
+)
 from game_night.views.recovery import render_recovery
 from game_night.views.scoreboard import render_live_scoreboard
 from game_night.views.simple_game import render_add_simple_game_result
@@ -53,6 +56,10 @@ PAGES = {
     "higher_lower_game": Page(
         "nav.higher_lower_game",
         render_add_higher_lower_game_result,
+    ),
+    "name_one_more_game": Page(
+        "nav.name_one_more_game",
+        render_add_name_one_more_game_result,
     ),
     "history": Page("nav.history", render_game_history),
 }

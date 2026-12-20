@@ -75,6 +75,12 @@ def _enter_cut(app: AppTest, team_id: str, part_a: float, part_b: float) -> None
             7,
         ),
         ("cutting_game", "cutting_game_name", "cutting_2_a_a", 48.5),
+        (
+            "name_one_more_game",
+            "name_one_more_name",
+            "name_one_more_round_2_seconds",
+            25,
+        ),
     ],
 )
 def test_inputs_survive_switching_views(view, name_key, input_key, value) -> None:
@@ -773,7 +779,13 @@ def test_every_view_handles_markdown_in_names() -> None:
         r"\*A\* \[x\]\(y\)"
     )
 
-    for view in ("multi_round_game", "cutting_game", "teams", "history"):
+    for view in (
+        "multi_round_game",
+        "cutting_game",
+        "name_one_more_game",
+        "teams",
+        "history",
+    ):
         _switch(app, view)
 
 
@@ -1035,3 +1047,257 @@ def test_higher_lower_can_be_saved_after_the_teams_changed(
     _click(app, "End Game and Save Result")
 
     assert load_state().games[0].ranking == expected
+
+
+# Name One More
+
+
+def _start_name_one_more(
+    rounds: int = 1,
+    *,
+    letters: bool = False,
+    category: str = "Rivers",
+) -> AppTest:
+    app = _open("name_one_more_game")
+    app.number_input(key="name_one_more_round_count").set_value(rounds).run()
+
+    for number in range(1, rounds + 1):
+        app.text_input(key=f"name_one_more_round_{number}_category").set_value(
+            category
+        )
+        app.toggle(key=f"name_one_more_round_{number}_letters").set_value(
+            letters
+        )
+
+    app.run()
+    _click(app, "Start game")
+    return _click(app, "Start round")
+
+
+def _nom_round(app: AppTest):
+    return app.session_state["name_one_more_game"].current_round
+
+
+def _play_nom(app: AppTest, moves: str) -> AppTest:
+    """`+` is a valid answer, `x` an elimination."""
+    for move in moves:
+        _click(app, "✓ Valid" if move == "+" else "✗ Out")
+
+    return app
+
+
+def test_name_one_more_is_played_and_saved() -> None:
+    app = _start_name_one_more()
+    # Without saved games, the last place is shared and sorted by name.
+    assert _nom_round(app).team_order == ("a", "b", "c")
+    assert "Round 1 of 1: Rivers" in [item.value for item in app.subheader]
+
+    _play_nom(app, "x+x")
+
+    assert "Beta wins this round!" in [item.value for item in app.success]
+    _click(app, "End Game and Save Result")
+
+    game = load_state().games[0]
+    assert game.mode == "name_one_more"
+    assert game.name == "Name One More"
+    assert game.ranking == {"b": 1, "c": 2, "a": 3}
+    assert game.awarded_points == {"b": 2, "c": 1, "a": 0}
+    assert game.details["name_one_more_rounds"][0]["name"] == "Rivers"
+    assert "name_one_more_game" not in app.session_state
+
+
+def test_name_one_more_needs_one_click_per_turn() -> None:
+    app = _start_name_one_more()
+
+    for team_id in ("a", "b", "c", "a"):
+        assert _nom_round(app).current_team_id() == team_id
+        _play_nom(app, "+")
+
+
+def test_name_one_more_last_place_goes_first() -> None:
+    game = GameResult.create(
+        "Darts",
+        "simple",
+        {"a": 1, "b": 2, "c": 3},
+        {"a": 2, "b": 1, "c": 0},
+    )
+    save_state(AppState(teams=TEAMS, games=[game]))
+
+    app = _start_name_one_more()
+
+    assert _nom_round(app).team_order == ("c", "b", "a")
+
+
+def test_name_one_more_category_can_be_entered_when_the_round_starts() -> None:
+    app = _open("name_one_more_game")
+    _click(app, "Start game")
+
+    assert _nom_round(app).current_team_id() is None
+    game_id = app.session_state["name_one_more_game"].id
+    app.text_input(key=f"name_one_more_category_{game_id}_0").set_value(
+        "Car brands"
+    ).run()
+    _click(app, "Start round")
+
+    assert _nom_round(app).name == "Car brands"
+    assert _nom_round(app).current_team_id() == "a"
+
+
+def test_name_one_more_click_can_be_undone() -> None:
+    app = _start_name_one_more()
+    _play_nom(app, "+x")
+
+    _click(app, "Take back last click")
+
+    assert _nom_round(app).active_team_ids() == ["a", "b", "c"]
+    assert _nom_round(app).current_team_id() == "b"
+
+
+def test_name_one_more_round_can_be_ended_early() -> None:
+    app = _start_name_one_more()
+    _play_nom(app, "x")
+
+    _click(app, "End round now")
+
+    assert _nom_round(app).ranking() == {"b": 1, "c": 1, "a": 3}
+    assert app.info[0].value.startswith("The round was ended.")
+
+
+def test_name_one_more_letters_can_only_be_used_once() -> None:
+    app = _start_name_one_more(letters=True)
+    assert not [button for button in app.button if button.label == "✓ Valid"]
+
+    _click(app, "A")
+
+    assert _nom_round(app).used_letters() == ["A"]
+    letter_a = next(button for button in app.button if button.label == "A")
+    assert letter_a.disabled
+    assert _nom_round(app).current_team_id() == "b"
+
+
+def _clock(app: AppTest) -> dict | None:
+    return app.session_state["name_one_more_turn_clock"]
+
+
+def test_name_one_more_shows_a_timer() -> None:
+    app = _start_name_one_more()
+    game_id = app.session_state["name_one_more_game"].id
+
+    assert tuple(_clock(app)["turn"]) == (game_id, 0, 0)
+    _play_nom(app, "+")
+    assert tuple(_clock(app)["turn"]) == (game_id, 0, 1)
+
+
+def test_name_one_more_timer_starts_again_after_ending_is_taken_back() -> None:
+    app = _start_name_one_more()
+    # The turn started long ago.
+    app.session_state["name_one_more_turn_clock"] = {
+        **_clock(app),
+        "since": 0,
+    }
+
+    _click(app, "End round now")
+    _click(app, "Take back last click")
+
+    assert _nom_round(app).current_team_id() == "a"
+    assert _clock(app)["since"] > 0
+
+
+def test_a_new_game_does_not_take_over_the_abandoned_one() -> None:
+    app = _start_name_one_more(category="Rivers")
+    _click(app, "Abandon game")
+
+    app.text_input(key="name_one_more_round_1_category").set_value(
+        "Car brands"
+    ).run()
+    _click(app, "Start game")
+
+    game_id = app.session_state["name_one_more_game"].id
+    category = app.text_input(key=f"name_one_more_category_{game_id}_0")
+    assert category.value == "Car brands"
+    assert _clock(app) is None
+
+    _click(app, "Start round")
+
+    assert _nom_round(app).name == "Car brands"
+    assert tuple(_clock(app)["turn"]) == (game_id, 0, 0)
+
+
+def test_name_one_more_game_survives_switching_views() -> None:
+    app = _start_name_one_more()
+    _play_nom(app, "+")
+    since = _clock(app)["since"]
+
+    _switch(app, "scoreboard")
+    _switch(app, "name_one_more_game")
+
+    assert len(_nom_round(app).turns) == 1
+    # The timer of the running turn does not start again.
+    assert _clock(app)["since"] == since
+
+
+def test_name_one_more_rounds_add_up() -> None:
+    app = _start_name_one_more(rounds=2)
+
+    # Gamma wins the first round.
+    _play_nom(app, "xx")
+    _click(app, "Next round")
+    _click(app, "Start round")
+    # Alpha wins the second round, Gamma is out last.
+    _play_nom(app, "+x++x")
+    _click(app, "End Game and Save Result")
+
+    game = load_state().games[0]
+    assert game.rounds == [{"c": 2, "b": 1, "a": 0}, {"a": 2, "c": 1, "b": 0}]
+    assert game.game_points == {"a": 2, "b": 1, "c": 3}
+    assert game.ranking == {"c": 1, "a": 2, "b": 3}
+
+
+def test_name_one_more_negative_seconds_are_explained() -> None:
+    app = _open("name_one_more_game")
+    app.number_input(key="name_one_more_round_1_seconds").set_value(-5).run()
+
+    assert _errors(app) == [
+        "Round 1: The seconds per turn cannot be negative."
+    ]
+    start = next(button for button in app.button if button.label == "Start game")
+    assert start.disabled
+
+
+@pytest.mark.parametrize(
+    ("teams", "expected"),
+    [
+        # Delta was added during the game and is ranked last.
+        ([*TEAMS, Team(id="d", name="Delta")], {"b": 1, "c": 2, "a": 3, "d": 4}),
+        # Alpha was removed during the game, after it was out.
+        (TEAMS[1:], {"b": 1, "c": 2}),
+    ],
+)
+def test_name_one_more_can_be_saved_after_the_teams_changed(
+    teams, expected
+) -> None:
+    app = _start_name_one_more()
+    _play_nom(app, "x")
+    save_state(AppState(teams=teams))
+    app.run()
+
+    assert app.warning[0].value.startswith("The teams were changed")
+
+    _play_nom(app, "+x")
+    _click(app, "End Game and Save Result")
+
+    assert load_state().games[0].ranking == expected
+
+
+def test_name_one_more_running_round_escapes_names() -> None:
+    teams = [Team(id="a", name="<b>A</b>"), Team(id="b", name="*B*")]
+    save_state(AppState(teams=teams))
+
+    app = _start_name_one_more(category="# _Rivers_")
+
+    assert "Round 1 of 1: \\# \\_Rivers\\_" in [
+        item.value for item in app.subheader
+    ]
+    html = "".join(item.value for item in app.markdown)
+    assert "&lt;b&gt;A&lt;/b&gt;" in html
+    assert "<b>A</b>" not in html
