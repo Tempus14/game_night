@@ -51,6 +51,8 @@ Each view has its own module in `game_night/views/`. To add a game with the mode
    `simple_game.py` and save with `save_game_result`.
 2. Start the key of every input widget with `quiz_`, and add `quiz` to
    `GAME_MODES` in `drafts.py`, so that inputs survive switching views.
+   Buttons and file uploaders must not use this prefix, because their state
+   cannot be set again.
 3. Add a `quiz_game` page to `PAGES` in `game_night/views/__init__.py`.
 4. Add the texts to `game_night/i18n.py` in both languages, including
    `nav.quiz_game` and `history.mode.quiz`.
@@ -65,4 +67,43 @@ Each view has its own module in `game_night/views/`. To add a game with the mode
 - Keep automatic JSON saves and backups.
 - Support multi-round games.
 - Support rank, score point and penalty point input.
+- Support the cutting game.
+- Play Higher / Lower live in the app, with one word list per round.
 - Switch the user interface between English and German.
+
+## Higher / Lower
+
+In German the game is called "Größer / Kleiner". Each round uses one word list,
+loaded from a file so that no value appears on the shared screen. After loading,
+the app only shows the file name and the number of words.
+
+A word list has two columns, the word and its value, for example:
+
+```text
+Mountain;Height
+Mount Everest;8849
+K2;8611
+```
+
+The columns are separated by semicolons or tabs. Commas are not accepted,
+because they can be decimal separators: save CSV files with semicolons (as Excel
+does with German settings), or save as tab-separated text. A header row is
+skipped. A value may use a
+point or a comma as decimal separator (`1234.5` or `1234,5`), but no thousands
+separators. Without a category name, the round is named after the header of
+the value column (`Height` above), or else after the file. The
+words are shuffled when the game starts.
+
+The first word is shown with its value. Each team in turn guesses whether the
+next word has a higher or a lower value than the word before. Equal values count
+as correct. A wrong guess eliminates the team. Teams are ranked by the order in
+which they were eliminated, and the last team still in wins the round. If the
+words run out first, the teams still in share the first place.
+
+By default the teams play in leaderboard order, with the leader first, because
+playing later is an advantage. They can be shuffled for every round instead.
+Each round gives evening-style points (`num_teams - rank`), and the sum decides
+the game. A value is only sent to the browser once it is revealed.
+
+The running game is kept while switching views, but not when the page is
+reloaded.

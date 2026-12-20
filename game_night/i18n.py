@@ -15,6 +15,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.simple_game": "Add Simple Game",
         "nav.multi_round_game": "Add Multi-Round Game",
         "nav.cutting_game": "Add Cutting Game",
+        "nav.higher_lower_game": "Add Higher / Lower Game",
         "nav.history": "Game History",
         "scoreboard.empty": "Add teams before the first game.",
         "scoreboard.current_leader": "Current leader",
@@ -111,6 +112,78 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cutting.no_weights": (
             "Enter the weights of at least one round before saving."
         ),
+        "hl.default_name": "Higher / Lower",
+        "hl.setup_caption": (
+            "Load each word list from a file, so that no value appears on the "
+            "shared screen. The words are shuffled when the game starts, and "
+            "each value is only shown once it is revealed."
+        ),
+        "hl.team_order": "Team order",
+        "hl.order_leaderboard": "By leaderboard",
+        "hl.order_random": "Random",
+        "hl.order_leaderboard_caption": (
+            "The leading team goes first and the last-placed team goes last. "
+            "Going later is an advantage. The order is the same in every "
+            "round."
+        ),
+        "hl.order_random_caption": (
+            "The order is drawn again at the start of every round."
+        ),
+        "hl.sets": "Rounds (one word list each)",
+        "hl.set_name": "Category",
+        "hl.unit": "Unit",
+        "hl.unit_placeholder": "for example m, $, years",
+        "hl.file": "Word list (CSV or text file)",
+        "hl.file_caption": (
+            "Two columns: the word and its value, separated by a semicolon or "
+            "a tab. A header row is skipped. Use a point or a comma as decimal "
+            "separator, without thousands separators."
+        ),
+        "hl.file_loaded": "{file}: {count} words loaded.",
+        "hl.header_skipped": "Skipped header: {header}",
+        "hl.teams_changed": (
+            "The teams were changed after this game started. Removed teams "
+            "are left out when saving. Added teams do not play and are ranked "
+            "last."
+        ),
+        "hl.removed_team": "Removed team",
+        "hl.remove_file": "Remove word list",
+        "hl.line_error": "{file}, line {number}: {error}",
+        "hl.error_columns": (
+            "Expected two columns, the word and its value, but found {count}."
+        ),
+        "hl.error_separator": (
+            "Separate the word and its value with a semicolon or a tab."
+        ),
+        "hl.error_word": "The word is missing.",
+        "hl.error_number": (
+            "\"{value}\" is not a number. Write digits with at most one "
+            "decimal point or comma, for example 1234.5 or 1234,5."
+        ),
+        "hl.too_few_items": "{file}: A word list needs at least two words.",
+        "hl.set_error": "{name}: {error}",
+        "hl.no_sets": "Load the word list of at least one round.",
+        "hl.start": "Start game",
+        "hl.set_heading": "Round {number} of {count}: {name}",
+        "hl.question": "{team}: higher or lower?",
+        "hl.higher": "Higher",
+        "hl.lower": "Lower",
+        "hl.guessed": "{team} says: {guess}",
+        "hl.correct": "Correct! {team} stays in.",
+        "hl.wrong": "Wrong! {team} is out.",
+        "hl.next_team": "Next team",
+        "hl.words_left": "Words left: {count}",
+        "hl.out_of_words": (
+            "No words are left. The teams still in share first place."
+        ),
+        "hl.set_result": "Result of this round",
+        "hl.next_set": "Next round",
+        "hl.host_controls": "Host controls",
+        "hl.undo": "Take back last guess",
+        "hl.abandon": "Abandon game",
+        "hl.abandon_caption": (
+            "Goes back to the setup. The word lists are kept, nothing is saved."
+        ),
         "history.empty": "No games have been saved yet.",
         "history.mode_caption": "Mode: {mode} / {input_mode} input{suffix}",
         "history.game_points": "game points",
@@ -121,6 +194,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "history.mode.simple": "simple",
         "history.mode.multi_round": "multi round",
         "history.mode.cutting": "cutting",
+        "history.mode.higher_lower": "higher / lower",
         "history.mode.direct_ranking": "direct ranking",
         "history.input_mode.rank": "rank",
         "history.input_mode.points": "points",
@@ -218,6 +292,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.simple_game": "Einfaches Spiel",
         "nav.multi_round_game": "Mehrrundiges Spiel",
         "nav.cutting_game": "Schneidespiel",
+        "nav.higher_lower_game": "Größer / Kleiner",
         "nav.history": "Spielverlauf",
         "scoreboard.empty": "Füge vor dem ersten Spiel Teams hinzu.",
         "scoreboard.current_leader": "Aktuelle Führung",
@@ -317,6 +392,85 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cutting.no_weights": (
             "Gib vor dem Speichern die Gewichte für mindestens eine Runde ein."
         ),
+        "hl.default_name": "Größer / Kleiner",
+        "hl.setup_caption": (
+            "Lade jede Wortliste aus einer Datei, damit kein Wert auf dem "
+            "geteilten Bildschirm erscheint. Die Wörter werden beim Spielstart "
+            "gemischt, und jeder Wert wird erst beim Aufdecken angezeigt."
+        ),
+        "hl.team_order": "Reihenfolge der Teams",
+        "hl.order_leaderboard": "Nach Punktestand",
+        "hl.order_random": "Zufällig",
+        "hl.order_leaderboard_caption": (
+            "Das führende Team beginnt, das letztplatzierte Team ist zuletzt "
+            "dran. Wer später dran ist, hat einen Vorteil. Die Reihenfolge "
+            "gilt für alle Runden."
+        ),
+        "hl.order_random_caption": (
+            "Die Reihenfolge wird zu Beginn jeder Runde neu ausgelost."
+        ),
+        "hl.sets": "Runden (je eine Wortliste)",
+        "hl.set_name": "Kategorie",
+        "hl.unit": "Einheit",
+        "hl.unit_placeholder": "z. B. m, €, Jahre",
+        "hl.file": "Wortliste (CSV- oder Textdatei)",
+        "hl.file_caption": (
+            "Zwei Spalten: das Wort und sein Wert, getrennt durch Semikolon "
+            "oder Tabulator. Eine Kopfzeile wird übersprungen. Als "
+            "Dezimaltrennzeichen gehen Komma oder Punkt, ohne "
+            "Tausendertrennzeichen."
+        ),
+        "hl.file_loaded": "{file}: {count} Wörter geladen.",
+        "hl.header_skipped": "Übersprungene Kopfzeile: {header}",
+        "hl.teams_changed": (
+            "Die Teams wurden nach dem Start dieses Spiels geändert. "
+            "Entfernte Teams werden beim Speichern weggelassen. Neue Teams "
+            "spielen nicht mit und kommen auf den letzten Platz."
+        ),
+        "hl.removed_team": "Entferntes Team",
+        "hl.remove_file": "Wortliste entfernen",
+        "hl.line_error": "{file}, Zeile {number}: {error}",
+        "hl.error_columns": (
+            "Erwartet werden zwei Spalten, das Wort und sein Wert. Gefunden: "
+            "{count}."
+        ),
+        "hl.error_separator": (
+            "Trenne das Wort und seinen Wert mit einem Semikolon oder "
+            "Tabulator."
+        ),
+        "hl.error_word": "Das Wort fehlt.",
+        "hl.error_number": (
+            "„{value}“ ist keine Zahl. Schreibe Ziffern mit höchstens einem "
+            "Dezimalkomma oder -punkt, zum Beispiel 1234,5 oder 1234.5."
+        ),
+        "hl.too_few_items": (
+            "{file}: Eine Wortliste braucht mindestens zwei Wörter."
+        ),
+        "hl.set_error": "{name}: {error}",
+        "hl.no_sets": "Lade die Wortliste für mindestens eine Runde.",
+        "hl.start": "Spiel starten",
+        "hl.set_heading": "Runde {number} von {count}: {name}",
+        "hl.question": "{team}: größer oder kleiner?",
+        "hl.higher": "Größer",
+        "hl.lower": "Kleiner",
+        "hl.guessed": "{team} sagt: {guess}",
+        "hl.correct": "Richtig! {team} ist weiter dabei.",
+        "hl.wrong": "Falsch! {team} ist raus.",
+        "hl.next_team": "Nächstes Team",
+        "hl.words_left": "Verbleibende Wörter: {count}",
+        "hl.out_of_words": (
+            "Es sind keine Wörter mehr übrig. Die Teams, die noch dabei sind, "
+            "teilen sich Platz 1."
+        ),
+        "hl.set_result": "Ergebnis dieser Runde",
+        "hl.next_set": "Nächste Runde",
+        "hl.host_controls": "Spielleitung",
+        "hl.undo": "Letzten Tipp zurücknehmen",
+        "hl.abandon": "Spiel abbrechen",
+        "hl.abandon_caption": (
+            "Zurück zur Vorbereitung. Die Wortlisten bleiben erhalten, es wird "
+            "nichts gespeichert."
+        ),
         "history.empty": "Es wurden noch keine Spiele gespeichert.",
         "history.mode_caption": "Modus: {mode} / Eingabe: {input_mode}{suffix}",
         "history.game_points": "Spielpunkte",
@@ -327,6 +481,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "history.mode.simple": "einfach",
         "history.mode.multi_round": "mehrrundig",
         "history.mode.cutting": "Schneiden",
+        "history.mode.higher_lower": "Größer / Kleiner",
         "history.mode.direct_ranking": "direkte Platzierungen",
         "history.input_mode.rank": "Platz",
         "history.input_mode.points": "Punkte",

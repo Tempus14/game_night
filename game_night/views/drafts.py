@@ -11,7 +11,12 @@ from game_night.views.common import current_locale
 
 # A game mode names its page ("<mode>_game") and the prefix of its widget keys
 # ("<mode>_..."). Inputs without that prefix are lost when switching views.
-GAME_MODES = ("simple", "multi_round", "cutting")
+GAME_MODES = (
+    "simple",
+    "multi_round",
+    "cutting",
+    "higher_lower",
+)
 
 
 def keep_drafts(page: str) -> None:
