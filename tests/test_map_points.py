@@ -225,6 +225,14 @@ def test_point_list_with_positions_can_be_read_again() -> None:
     ]
 
 
+def test_a_tab_does_not_break_the_downloaded_list() -> None:
+    points = (MapPoint("1", "New\tYork", 40.7, -74.0),)
+    point_list = parse_point_list(points_to_text(points, ("Big\tcities", "Lat", "Lon")))
+
+    assert point_list.title == "Big cities"
+    assert [row.name for row in point_list.rows] == ["New York"]
+
+
 def test_point_list_keeps_its_category_and_special_names() -> None:
     names = ["Foo; Bar", '"Quoted" place', "Washington, D.C."]
     points = tuple(
@@ -257,6 +265,11 @@ def test_answers_match_however_they_are_written(answer) -> None:
         ("Þingvellir", "Thingvellir"),
         ("Diyarbakır", "Diyarbakir"),
         ("Gießen", "Giessen"),
+        ("Västerås", "Vasteras"),
+        ("Västerås", "Vaesteras"),
+        ("Västerås", "Vaesteraas"),
+        ("Håkøya", "Hakoeya"),
+        ("Nuku\u02bbalofa", "Nuku'alofa"),
         ("Mu\u0308nchen", "Muenchen"),
         ("München", "Mu\u0308nchen"),
     ],

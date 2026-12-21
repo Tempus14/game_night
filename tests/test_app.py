@@ -1593,7 +1593,8 @@ def test_map_points_places_without_position_are_looked_up(monkeypatch) -> None:
 
 
 def _abandon(app: AppTest, game_key: str) -> AppTest:
-    # AppTest cannot click in an open dialog, so this does what it does.
+    # AppTest cannot click in an open dialog, so this makes the same changes
+    # as confirming it.
     app.session_state[game_key] = None
     del app.session_state["_rendered_view"]
     return app.run()

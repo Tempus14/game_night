@@ -481,8 +481,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dialog.cancel": "Cancel",
         "dialog.abandon_title": "Abandon this game?",
         "dialog.abandon_warning": (
-            "The current game is lost and cannot be brought back. No result "
-            "is saved."
+            "The current game will be lost and cannot be restored. No result "
+            "will be saved. The points from earlier games are kept."
         ),
         "dialog.abandon_confirm": "Abandon game",
         "dialog.abandon_cancel": "Keep playing",
@@ -829,7 +829,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "nom.abandon": "Spiel abbrechen",
         "nom.abandon_caption": (
-            "Zurück zur Einrichtung. Es wird nichts gespeichert."
+            "Zurück zur Vorbereitung. Es wird nichts gespeichert."
         ),
         "nom.teams_changed": (
             "Die Teams wurden nach dem Start dieses Spiels geändert. "
@@ -915,8 +915,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "map.end_round": "Runde jetzt beenden",
         "map.abandon": "Spiel abbrechen",
         "map.abandon_caption": (
-            "Zurück zur Einrichtung. Die Listen bleiben, nichts wird "
-            "gespeichert."
+            "Zurück zur Vorbereitung. Die Listen bleiben erhalten, es wird "
+            "nichts gespeichert."
         ),
         "map.setup_caption": (
             "Die Karte zeigt nummerierte Punkte ohne Namen. Die Teams nennen "
@@ -1070,8 +1070,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dialog.cancel": "Abbrechen",
         "dialog.abandon_title": "Spiel wirklich abbrechen?",
         "dialog.abandon_warning": (
-            "Der Spielstand geht verloren und lässt sich nicht "
-            "wiederherstellen. Es wird kein Ergebnis gespeichert."
+            "Der Stand dieses Spiels geht verloren und lässt sich nicht "
+            "wiederherstellen. Es wird kein Ergebnis gespeichert. Die Punkte "
+            "aus früheren Spielen bleiben erhalten."
         ),
         "dialog.abandon_confirm": "Spiel abbrechen",
         "dialog.abandon_cancel": "Weiterspielen",

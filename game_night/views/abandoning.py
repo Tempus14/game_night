@@ -21,7 +21,7 @@ def abandon_button(prefix: str, abandon: Callable[[], None]) -> None:
 
 
 def _abandon_dialog(abandon: Callable[[], None]) -> None:
-    st.write(text("dialog.abandon_warning"))
+    st.warning(text("dialog.abandon_warning"))
     columns = st.columns(2)
 
     if columns[0].button(text("dialog.abandon_confirm"), type="primary"):

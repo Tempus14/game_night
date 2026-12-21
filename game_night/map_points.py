@@ -530,11 +530,17 @@ def points_to_text(points: tuple[MapPoint, ...], header: tuple[str, str, str]) -
     output = io.StringIO()
     # Quotes names that contain a semicolon.
     writer = csv.writer(output, delimiter=";", lineterminator="\n")
-    writer.writerow(header)
+    writer.writerow([_one_line(title) for title in header])
     writer.writerows(
-        (point.name, f"{point.lat:.5f}", f"{point.lon:.5f}") for point in points
+        (_one_line(point.name), f"{point.lat:.5f}", f"{point.lon:.5f}")
+        for point in points
     )
     return output.getvalue()
+
+
+def _one_line(value: str) -> str:
+    """Without tabs and line breaks, which would be taken for columns or rows."""
+    return " ".join(value.split())
 
 
 # Answers
@@ -545,20 +551,25 @@ PLAIN_LETTERS = str.maketrans(
     {
         "ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l", "đ": "d",
         "ð": "d", "þ": "th", "ı": "i", "ħ": "h",
+        # Marks such as in Nukuʻalofa, which Unicode takes for letters.
+        **{chr(code): "" for code in range(0x2B9, 0x2C0)},
     }
 )
-SPELLED_LETTERS = str.maketrans(
-    {"ä": "ae", "ö": "oe", "ü": "ue", "ø": "oe", "å": "aa"}
-)
+SPELLED_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ø": "oe"})
 
 
 def name_keys(name: str) -> set[str]:
     """Ways to write a name, so that case, accents, spaces and dashes do not
-    matter. Umlauts may be written as `ae` or without dots."""
+    matter. Letters such as ä, ø or å may be spelled out (`ae`, `oe`, `aa`) or
+    written as plain letters."""
     # Some files store an umlaut as a letter and separate dots.
     folded = unicodedata.normalize("NFC", name.casefold())
     spelled = folded.translate(SPELLED_LETTERS)
-    return {_letters_only(folded), _letters_only(spelled)}
+    return {
+        _letters_only(folded),
+        _letters_only(spelled),
+        _letters_only(spelled.replace("å", "aa")),
+    }
 
 
 def _letters_only(value: str) -> str:
