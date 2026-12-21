@@ -131,7 +131,7 @@ def _set_inputs(number: int, *, expanded: bool) -> None:
         )
         columns[1].text_input(
             text("hl.unit"),
-            placeholder=text("hl.unit_placeholder"),
+            placeholder=_default_unit(word_list) or text("hl.unit_placeholder"),
             key=f"higher_lower_set_{number}_unit",
         )
 
@@ -200,17 +200,31 @@ def _header(word_list: dict[str, str]) -> str:
     return f"{parsed.word_title}; {parsed.title}"
 
 
+def _header_columns(word_list: dict[str, str] | None) -> tuple[str, str]:
+    """The headers of the word and the value column, empty without a header."""
+    if word_list is None:
+        return "", ""
+
+    try:
+        parsed = parse_word_list(word_list["text"])
+    except ItemListError:
+        return "", ""
+
+    return parsed.word_title, parsed.title
+
+
 def _default_set_name(word_list: dict[str, str] | None) -> str:
-    """The header of the value column, or else the file name."""
+    """The header of the word column, or else the file name."""
     if word_list is None:
         return ""
 
-    try:
-        title = parse_word_list(word_list["text"]).title
-    except ItemListError:
-        title = ""
+    name = _header_columns(word_list)[0]
+    return name or word_list["name"].rsplit(".", 1)[0]
 
-    return title or word_list["name"].rsplit(".", 1)[0]
+
+def _default_unit(word_list: dict[str, str] | None) -> str:
+    """The header of the value column."""
+    return _header_columns(word_list)[1]
 
 
 def _store_upload(number: int) -> None:
@@ -245,11 +259,13 @@ def _entered_set(number: int) -> SetSpec | str | None:
         return None
 
     prefix = f"higher_lower_set_{number}"
-    # Without a name, the header or the file name is used. Kept empty without
-    # either, so that the default name follows the language.
+    # Without a name, the header of the word column or the file name is used.
+    # Kept empty without either, so that the default name follows the language.
+    # Without a unit, the header of the value column is used.
     name = str(st.session_state.get(f"{prefix}_name") or "").strip()
     name = name or _default_set_name(word_list)
     unit = str(st.session_state.get(f"{prefix}_unit") or "").strip()
+    unit = unit or _default_unit(word_list)
     file_name = plain(word_list["name"])
 
     try:

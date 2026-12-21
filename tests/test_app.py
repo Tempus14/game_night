@@ -982,10 +982,11 @@ def test_higher_lower_rounds_are_named_after_their_file() -> None:
     assert "Round 1 of 1: Mountains" in [item.value for item in app.subheader]
 
 
-def test_higher_lower_rounds_are_named_after_the_value_header() -> None:
-    app = _start_higher_lower("Mountain;Height in m\n" + HL_WORDS)
+def test_higher_lower_header_gives_the_round_name_and_unit() -> None:
+    app = _start_higher_lower("Mountains;m\n" + HL_WORDS)
 
-    assert _hl_round(app).name == "Height in m"
+    assert _hl_round(app).name == "Mountains"
+    assert _hl_round(app).unit == "m"
     assert len(_hl_round(app).items) == 4
 
 
