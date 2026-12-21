@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from game_night.i18n import DEFAULT_LOCALE
+from game_night.models import new_id
 
 
 Number = int | float
@@ -185,6 +186,8 @@ class HigherLowerGame:
     rounds: tuple[SetRound, ...]
     current: int = 0
     order_mode: str = "leaderboard"
+    # Recognizes the game when it is continued or saved in another window.
+    id: str = ""
 
     @property
     def current_round(self) -> SetRound:
@@ -250,6 +253,7 @@ def start_game(
         team_ids=tuple(team_order),
         rounds=tuple(rounds),
         order_mode="random" if shuffle_teams else "leaderboard",
+        id=new_id("higher_lower"),
     )
 
 
