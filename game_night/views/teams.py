@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 
 import streamlit as st
 
 from game_night.models import AppState, Team
+from game_night.running_games import delete_all_running_games
 from game_night.theme import TEAM_COLORS
 from game_night.views.common import (
     StateChangeError,
@@ -14,6 +16,9 @@ from game_night.views.common import (
     text,
 )
 from game_night.views.drafts import GAME_MODES, finish_drafts
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def render_teams(state: AppState) -> None:
@@ -137,6 +142,12 @@ def _apply_reset(choice: str) -> bool:
         return False
 
     finish_drafts(*GAME_MODES)
+
+    try:
+        delete_all_running_games()
+    except OSError:
+        _LOGGER.warning("Could not delete the running games", exc_info=True)
+
     return True
 
 

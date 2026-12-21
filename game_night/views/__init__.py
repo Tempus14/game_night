@@ -32,6 +32,7 @@ from game_night.views.name_one_more_game import (
     render_add_name_one_more_game_result,
 )
 from game_night.views.recovery import render_recovery
+from game_night.views.running import keep_running_games
 from game_night.views.scoreboard import render_live_scoreboard
 from game_night.views.simple_game import render_add_simple_game_result
 from game_night.views.styles import apply_styles
@@ -144,6 +145,7 @@ def run_app() -> None:
     _render_language_switch()
     discard_finished_drafts()
     keep_drafts(page_id)
+    keep_running_games()
 
     try:
         state = load_state()

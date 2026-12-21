@@ -207,6 +207,7 @@ def save_sudden_death_game(
         game_points=game_points,
         rounds=round_points,
         details={
+            "game_id": game.id,
             "team_order": game.order_mode,
             details_key: [
                 {**played_round.to_dict(), "name": round_name(index)}

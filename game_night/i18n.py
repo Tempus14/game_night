@@ -101,6 +101,29 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "The teams were changed in another window. Check the inputs and "
             "save again."
         ),
+        "game.already_saved": (
+            "The result of this game has already been saved, probably in "
+            "another window. You can abandon the game here."
+        ),
+        "running.title": "Interrupted game",
+        "running.found": (
+            "{name}: round {number} of {count}, last saved at {time}."
+        ),
+        "running.other_window": (
+            "If the game is still open in another window, continue it in only "
+            "one of them."
+        ),
+        "running.continue": "Continue",
+        "running.discard": "Discard",
+        "running.taken_over": (
+            "This game was continued or ended in another window. Go on "
+            "playing there: what you do here is lost when the page is "
+            "reloaded."
+        ),
+        "running.save_failed": (
+            "The progress of this game cannot be saved at the moment. You can "
+            "go on playing, but do not reload the page."
+        ),
         "game.invalid_ranking_input": "Invalid ranking input.",
         "game.invalid_round_input": "Invalid round input.",
         "game.invalid_point_scoring_input": "Invalid point scoring input.",
@@ -486,6 +509,20 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "dialog.abandon_confirm": "Abandon game",
         "dialog.abandon_cancel": "Keep playing",
+        "dialog.discard_title": "Discard the interrupted game?",
+        "dialog.discard_warning": (
+            "The interrupted game will be lost and cannot be restored. No "
+            "result will be saved. The points from earlier games are kept."
+        ),
+        "dialog.discard_confirm": "Discard game",
+        "dialog.discard_cancel": "Keep it",
+        "dialog.replace_title": "Start a new game?",
+        "dialog.replace_warning": (
+            "There is an interrupted game. It will be lost when a new one "
+            "starts."
+        ),
+        "dialog.replace_confirm": "Start new game",
+        "dialog.replace_cancel": "Go back",
         "dialog.delete_game_title": "Remove Game History Entry",
         "dialog.delete_missing": "This game entry no longer exists.",
         "dialog.delete_question": (
@@ -664,6 +701,29 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "game.teams_changed": (
             "Die Teams wurden in einem anderen Fenster geändert. Prüfe die "
             "Eingaben und speichere erneut."
+        ),
+        "game.already_saved": (
+            "Das Ergebnis dieses Spiels wurde schon gespeichert, vermutlich in "
+            "einem anderen Fenster. Du kannst das Spiel hier abbrechen."
+        ),
+        "running.title": "Unterbrochenes Spiel",
+        "running.found": (
+            "{name}: Runde {number} von {count}, zuletzt gespeichert um {time}."
+        ),
+        "running.other_window": (
+            "Falls das Spiel noch in einem anderen Fenster offen ist, spiele "
+            "nur in einem davon weiter."
+        ),
+        "running.continue": "Fortsetzen",
+        "running.discard": "Verwerfen",
+        "running.taken_over": (
+            "Dieses Spiel wurde in einem anderen Fenster fortgesetzt oder "
+            "beendet. Spiele dort weiter: Was du hier machst, geht beim "
+            "Neuladen der Seite verloren."
+        ),
+        "running.save_failed": (
+            "Der Stand dieses Spiels kann gerade nicht gespeichert werden. Du "
+            "kannst weiterspielen, aber lade die Seite nicht neu."
         ),
         "game.invalid_ranking_input": "Ungültige Platzierungseingabe.",
         "game.invalid_round_input": "Ungültige Rundeneingabe.",
@@ -1076,6 +1136,21 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "dialog.abandon_confirm": "Spiel abbrechen",
         "dialog.abandon_cancel": "Weiterspielen",
+        "dialog.discard_title": "Unterbrochenes Spiel verwerfen?",
+        "dialog.discard_warning": (
+            "Der Stand dieses Spiels geht verloren und lässt sich nicht "
+            "wiederherstellen. Es wird kein Ergebnis gespeichert. Die Punkte "
+            "aus früheren Spielen bleiben erhalten."
+        ),
+        "dialog.discard_confirm": "Spiel verwerfen",
+        "dialog.discard_cancel": "Behalten",
+        "dialog.replace_title": "Neues Spiel starten?",
+        "dialog.replace_warning": (
+            "Es gibt noch ein unterbrochenes Spiel. Es geht verloren, wenn du "
+            "ein neues startest."
+        ),
+        "dialog.replace_confirm": "Neues Spiel starten",
+        "dialog.replace_cancel": "Zurück",
         "dialog.delete_game_title": "Spielverlauf-Eintrag entfernen",
         "dialog.delete_missing": "Dieser Spieleintrag existiert nicht mehr.",
         "dialog.delete_question": (

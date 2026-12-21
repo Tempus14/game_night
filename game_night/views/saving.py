@@ -24,6 +24,7 @@ from game_night.views.common import (
     text,
 )
 from game_night.views.drafts import finish_drafts
+from game_night.views.running import forget_saved_result, is_already_saved
 
 
 # The second click of a double-click runs the save again with the same inputs.
@@ -53,6 +54,7 @@ def _commit_game_result(game: GameResult) -> None:
             return
 
         last_save.update(game=game, time=monotonic())
+        forget_saved_result(game)
 
     finish_drafts(game.mode)
     st.session_state["_target_view"] = "scoreboard"
@@ -72,6 +74,10 @@ def _add_game(game: GameResult) -> bool:
     def add_game(state: AppState) -> AppState:
         if {team.id for team in state.teams} != set(game.ranking):
             raise StateChangeError("game.teams_changed")
+
+        # A live game may have been continued and saved in another window.
+        if is_already_saved(state, game.details.get("game_id")):
+            raise StateChangeError("game.already_saved")
 
         return replace(state, games=[*state.games, game])
 

@@ -7,6 +7,8 @@ screen is meant to be mirrored to the audience.
 
 from __future__ import annotations
 
+from functools import partial
+
 import streamlit as st
 
 from game_night.models import AppState
@@ -16,9 +18,14 @@ from game_night.sudden_death import (
     SuddenDeathGame,
     start_game,
 )
-from game_night.views.abandoning import abandon_button
 from game_night.views.common import plain, text
+from game_night.views.confirming import confirm
 from game_night.views.inputs import game_columns, round_selection
+from game_night.views.running import (
+    render_interrupted_game,
+    render_running_problem,
+    render_start,
+)
 from game_night.views.scoreboard import render_compact_scoreboard
 from game_night.views.sudden_death_ui import (
     last_place_first,
@@ -63,6 +70,7 @@ def _render_setup(state: AppState) -> None:
     form_column, scoreboard_column = game_columns(0.62, 0.38)
 
     with form_column:
+        render_interrupted_game(state, "name_one_more")
         st.caption(text("nom.setup_caption"))
         st.text_input(
             text("game.name"),
@@ -90,12 +98,12 @@ def _render_setup(state: AppState) -> None:
         for error in errors:
             st.error(error)
 
-        st.button(
+        render_start(
+            state,
+            "name_one_more",
             text("nom.start"),
-            type="primary",
+            partial(_start, last_place_first(state)),
             disabled=bool(errors),
-            on_click=_start,
-            args=(last_place_first(state),),
         )
 
     with scoreboard_column:
@@ -183,6 +191,8 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
     if set(game.team_ids) != set(teams):
         st.warning(text("nom.teams_changed"))
 
+    render_running_problem("name_one_more")
+
     play_column, scoreboard_column = game_columns(0.62, 0.38)
 
     with play_column:
@@ -229,7 +239,10 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
                 )
                 st.caption(text("nom.end_round_caption"))
 
-            abandon_button("nom", _abandon)
+            if st.button(text("nom.abandon"), key="nom_abandon"):
+                confirm("abandon", _abandon)
+
+            st.caption(text("nom.abandon_caption"))
 
     with scoreboard_column:
         render_compact_scoreboard(state)

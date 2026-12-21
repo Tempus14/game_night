@@ -40,14 +40,19 @@ from game_night.map_points import (
 )
 from game_night.models import AppState
 from game_night.sudden_death import SuddenDeathGame
-from game_night.views.abandoning import abandon_button
 from game_night.views.common import (
     current_locale,
     plain,
     safe_hex_color,
     text,
 )
+from game_night.views.confirming import confirm
 from game_night.views.inputs import game_columns, round_selection
+from game_night.views.running import (
+    render_interrupted_game,
+    render_running_problem,
+    render_start,
+)
 from game_night.views.scoreboard import render_compact_scoreboard
 from game_night.views.sudden_death_ui import (
     last_place_first,
@@ -118,6 +123,7 @@ def _render_setup(state: AppState) -> None:
     form_column, scoreboard_column = game_columns(0.62, 0.38)
 
     with form_column:
+        render_interrupted_game(state, "map_points")
         st.caption(text("map.setup_caption"))
         st.text_input(
             text("game.name"),
@@ -165,12 +171,12 @@ def _render_setup(state: AppState) -> None:
                         )
                     )
 
-        st.button(
+        render_start(
+            state,
+            "map_points",
             text("map.start"),
-            type="primary",
+            partial(_start, last_place_first(state)),
             disabled=bool(errors) or not any(entries),
-            on_click=_start,
-            args=(last_place_first(state),),
         )
 
     with scoreboard_column:
@@ -526,6 +532,7 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
             heading += f": {plain(map_round.name)}"
 
         st.subheader(heading)
+        render_running_problem("map_points")
         _render_connection()
         render_team_status(map_round, teams, "map")
 
@@ -550,7 +557,10 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
                 st.button(text("map.end_round"), on_click=_end_round, args=(step,))
                 st.caption(text("map.end_round_caption"))
 
-            abandon_button("map", _abandon)
+            if st.button(text("map.abandon"), key="map_abandon"):
+                confirm("abandon", _abandon)
+
+            st.caption(text("map.abandon_caption"))
 
         render_compact_scoreboard(state)
 
