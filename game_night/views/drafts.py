@@ -55,11 +55,6 @@ def keep_drafts(page: str) -> None:
             st.session_state[key] = st.session_state[key]
 
 
-def language_changed() -> bool:
-    _, locale = st.session_state.get("_rendered_view", (None, None))
-    return locale is not None and locale != current_locale()
-
-
 def mark_rendered(page: str) -> None:
     st.session_state["_rendered_view"] = (page, current_locale())
 

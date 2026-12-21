@@ -22,6 +22,51 @@
     right: 1.5rem;
 }
 
+/* Sidebar navigation, styled like the cards of the views. */
+[data-testid="stSidebarNav"] {
+    padding-bottom: 4.5rem;
+}
+
+[data-testid="stNavSectionHeader"] {
+    color: var(--text-color);
+    margin-top: 0.4rem;
+    opacity: 0.6;
+}
+
+/* Only the label: the section's chevron is a Material icon drawn from text. */
+[data-testid="stNavSectionHeader"] p {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+[data-testid="stSidebarNavLink"] {
+    border-left: 0.3rem solid transparent;
+    min-height: 2.4rem;
+    padding-left: 0.6rem;
+}
+
+[data-testid="stSidebarNavLink"] span[label] {
+    font-size: 1rem;
+}
+
+[data-testid="stSidebarNavLink"][aria-current="page"] {
+    background:
+        var(--blue-background-color, rgba(37, 99, 235, 0.16));
+    border-left-color: var(--primary-color, #2563eb);
+}
+
+[data-testid="stSidebarNavLink"][aria-current="page"] span[label] {
+    color: var(--text-color);
+    font-weight: 700;
+}
+
+/* The language switch sits at the bottom, so no line is needed above it. */
+[data-testid="stSidebarNavSeparator"] {
+    display: none;
+}
+
 h1 {
     font-size: 3rem;
     margin-bottom: 1.4rem;
