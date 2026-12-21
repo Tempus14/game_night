@@ -149,16 +149,19 @@ Each round has one of two modes:
   another point. After a wrong answer the point stays revealed, so nobody can
   name it any more.
 - **Name any place**: the team names any place that is still hidden. The host
-  types it in. Case, accents and umlauts written as `ae` do not matter. If
-  the place is on the map, its point is revealed. If not, it is looked up
-  online and drawn as a red cross where it really is, and the team is out.
-  If it lies close to a hidden point, for example `Cologne` for `Köln`, that
-  point is revealed and the host decides with **Right** or **Wrong**, as in
-  the other mode. The host can also click the point of a right answer.
+  types it in. Case and accents do not matter, and umlauts can be written as
+  `ae`, `oe`, `ue`, for example `Koeln`. If the place is one of the points,
+  its point is revealed. If not, it is looked up online. If it lies close to
+  a hidden point, for example `Cologne` for `Köln`, that point is revealed
+  and the host decides with **Right** or **Wrong**, as in the other mode.
+  Otherwise it is drawn as a red cross where it really is, and the host puts
+  the team out with **Out**. The host can also click the point of a right
+  answer.
 
 The round ends when one team is left, when all points are revealed, or when
-the host ends it. Team order, timer, taking back a click and points work as in
-Name One More.
+the host ends it. Team order, timer, taking back the last step and points work as
+in Name One More. Once a name is revealed, it cannot be taken back: the host
+decides first.
 
 Each round uses a list of places, loaded from a file. After loading, the app
 only shows the file name and the number of places. A line has the name,
@@ -193,7 +196,7 @@ typed in are sent to OpenStreetMap. Without a connection the game shows a
 warning and still works: the points are drawn without a map, and the host
 decides with the buttons. Places without a position cannot be loaded then.
 After a failed connection the app does not try again for 30 seconds, so that
-nothing waits for it.
+nothing waits for it, unless the host clicks **Check connection again**.
 The rules are in `game_night/map_points.py` and the online services in
 `game_night/geo.py`.
 

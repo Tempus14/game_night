@@ -109,6 +109,18 @@ def test_point_list_reads_commas_with_decimal_points() -> None:
     ]
 
 
+def test_comma_files_may_quote_names_and_leave_positions_empty() -> None:
+    points = parse_point_list(
+        'Name,Latitude,Longitude\n"Washington, D.C.",38.9,-77.0\nBerlin,,\n'
+    )
+
+    assert points.title == "Name"
+    assert [(row.name, row.lat) for row in points.rows] == [
+        ("Washington, D.C.", 38.9),
+        ("Berlin", None),
+    ]
+
+
 def test_names_with_commas_are_kept_without_positions() -> None:
     points = parse_point_list("Frankfurt, Oder\nHalle, Saale\n")
 
@@ -135,11 +147,26 @@ def test_a_name_needs_a_letter() -> None:
     assert error.value.message_key == "map.error_name"
 
 
+def test_a_world_map_is_not_centred_on_the_pacific() -> None:
+    world = number_points(
+        [
+            ("London", 51.5, -0.1),
+            ("Tokyo", 35.7, 139.7),
+            ("Washington", 38.9, -77.0),
+            ("Lima", -12.0, -77.0),
+            ("Canberra", -35.3, 149.1),
+        ]
+    )
+    lat, lon, zoom = view_for(world)
+
+    assert -60 < lon < 60
+
+
 def test_view_keeps_points_across_the_180th_meridian_together() -> None:
     islands = number_points([("Fiji", -17.7, 178.0), ("Samoa", -13.8, -172.1)])
     lat, lon, zoom = view_for(islands)
 
-    assert lon > 170 or lon < -170
+    assert -180 <= lon <= 180 and (lon > 170 or lon < -170)
     assert zoom > 3
     assert search_bounds(islands) is None
 
@@ -168,9 +195,18 @@ def test_an_unknown_or_empty_answer_matches_nothing() -> None:
 
 def test_a_place_close_to_a_point_may_be_meant_for_it() -> None:
     # Cologne Cathedral, as a search might find "Cologne".
-    assert near_point(list(POINTS), 50.94, 6.958, all_points=POINTS).name == "Köln"
+    assert near_point(POINTS, 50.94, 6.958).name == "Köln"
     # Bonn is 25 km from Köln: too far on a map of Germany.
-    assert near_point(list(POINTS), 50.73, 7.10, all_points=POINTS) is None
+    assert near_point(POINTS, 50.73, 7.10) is None
+
+
+def test_a_neighbouring_town_is_not_close_on_a_large_map() -> None:
+    world = number_points(
+        [("Ottawa", 45.42, -75.70), ("Sydney", -33.87, 151.21), ("Rome", 41.9, 12.5)]
+    )
+
+    # Montreal is 165 km from Ottawa.
+    assert near_point(world, 45.50, -73.57) is None
 
 
 def test_distance() -> None:
@@ -236,6 +272,13 @@ def test_a_revealed_point_cannot_be_picked_again() -> None:
     map_round = _round().with_pending("1").with_shown().with_decision(True)
 
     assert map_round.with_pending("1") is map_round
+
+
+def test_a_shown_name_cannot_be_taken_back() -> None:
+    map_round = _round().with_pending("1").with_shown()
+
+    assert map_round.without_last_turn() is map_round
+    assert map_round.with_end() is map_round
 
 
 def test_a_picked_point_can_be_taken_back() -> None:

@@ -269,12 +269,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "map.order_random": "Random",
         "map.order_leaderboard_caption": (
             "The last-placed team goes first and the leading team goes last. "
-            "Going first is an advantage, because more points are left. The "
+            "Going first is an advantage, because more places are left. The "
             "order is the same in every round."
         ),
         "map.order_random_caption": "Every round gets its own random order.",
         "map.round_name": "Category",
-        "map.round_name_placeholder": "for example Capitals of Europe",
+        "map.round_name_placeholder": "for example capitals of Europe",
         "map.mode": "Mode",
         "map.mode_point": "Pick and name",
         "map.mode_name": "Name any place",
@@ -302,7 +302,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "map.error_name": "The name is missing, or has no letters.",
         "map.error_number": (
-            "`{value}` is not a number. Use a point or a comma as decimal "
+            "`{value}` is not a number. Use a dot or a comma as the decimal "
             "separator, for example 52.52."
         ),
         "map.error_duplicate": "This place is already in line {line}.",
@@ -369,9 +369,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "map.mode_name_caption": (
             "The team names any place that is still hidden. The host types it "
-            "in: if it is on the map, its point is revealed. If not, the team "
-            "is out, and the place is drawn as a red cross where it really "
-            "is."
+            "in. If it is one of the points, the point is revealed. If it is "
+            "close to a hidden point, the host decides. Otherwise a red cross "
+            "shows where it really is, and the host clicks Out."
         ),
         "map.file_caption": (
             "One place per line: name, latitude and longitude, for example "
@@ -409,9 +409,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "map.offline": (
             "No internet connection. The map cannot be loaded, only the "
-            "points are shown, and places that are not on the map cannot be "
-            "looked up. You can still play: click the points and decide "
-            "yourself. The other games are not affected."
+            "points are shown, and places that are not one of the points "
+            "cannot be looked up. You can still play: click the points and "
+            "decide yourself. The other games are not affected."
         ),
         "map.picked": "Point {point}",
         "map.reveal": "Reveal name",
@@ -420,23 +420,23 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "this what the team meant?"
         ),
         "map.check_miss": (
-            "{answer} is not on the map. The red cross shows where it really "
-            "is."
+            "{answer} is not one of the points. The red cross shows where it "
+            "really is. Click Out."
         ),
         "map.check_miss_as": (
-            "{answer} is not on the map. It was found online as {place}; the "
-            "red cross shows where it is."
+            "{answer} is not one of the points. It was found online as "
+            "{place}; the red cross shows where it is. Click Out."
         ),
         "map.check_not_found": (
-            "{answer} was not found on the map or online. Check the spelling, "
-            "click its point, or put the team out."
+            "{answer} was not found among the points or online. Check the "
+            "spelling, click its point, or click Out."
         ),
         "map.check_offline": (
-            "{answer} is not on the map. It cannot be looked up without an "
-            "internet connection."
+            "{answer} is not one of the points, and it cannot be looked up "
+            "without an internet connection. Decide yourself."
         ),
         "map.check_refused": (
-            "{answer} is not on the map. The search for places did not "
+            "{answer} is not one of the points. The search for places did not "
             "answer; try again in a moment, or decide yourself."
         ),
         "map.last_right": "✓ {name} ({team})",
@@ -444,6 +444,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "map.end_round_caption": (
             "For example when no team can name another point. The teams still "
             "in share first place."
+        ),
+        "map.lookup_refused": (
+            "{file}: The search for places did not answer. Try again in a "
+            "moment, or add the positions to the file. Lines: {lines}"
         ),
         "map.removed_team": "Removed team",
         "history.empty": "No games have been saved yet.",
@@ -859,13 +863,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "map.teams_changed": (
             "Die Teams wurden nach dem Start dieses Spiels geändert. "
             "Entfernte Teams werden beim Speichern weggelassen. Neue Teams "
-            "spielen nicht mit und landen auf dem letzten Platz."
+            "spielen nicht mit und kommen auf den letzten Platz."
         ),
         "map.round_heading": "Runde {number} von {count}",
         "map.check_again": "Verbindung erneut prüfen",
         "map.first_team": "{count} Orte. {team} beginnt.",
         "map.start_round": "Runde starten",
-        "map.turn_point": "{team}, wählt einen Punkt und nennt ihn!",
+        "map.turn_point": "{team}, wählt einen Punkt und benennt ihn!",
         "map.turn_name": "{team}, nennt einen Ort auf der Karte!",
         "map.time_up": "Zeit!",
         "map.points_left": "Noch verdeckt: {count} von {total} Punkten.",
@@ -897,7 +901,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "map.setup_caption": (
             "Die Karte zeigt nummerierte Punkte ohne Namen. Die Teams nennen "
             "sie reihum. Wer falsch oder zu spät antwortet, ist raus. Das "
-            "Team, das als letztes übrig bleibt, gewinnt die Runde. Für die "
+            "Team, das zuletzt übrig bleibt, gewinnt die Runde. Für die "
             "Landkarte und das Nachschlagen von Orten ist Internet nötig; "
             "ohne Internet läuft das Spiel trotzdem."
         ),
@@ -909,9 +913,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "map.mode_name_caption": (
             "Das Team nennt einen beliebigen Ort, der noch verdeckt ist. Die "
-            "Spielleitung tippt ihn ein: Ist er auf der Karte, wird sein "
-            "Punkt aufgedeckt. Wenn nicht, ist das Team raus, und der Ort "
-            "wird als rotes Kreuz dort eingezeichnet, wo er wirklich liegt."
+            "Spielleitung tippt ihn ein. Gehört er zu den Punkten, wird sein "
+            "Punkt aufgedeckt. Liegt er nahe bei einem verdeckten Punkt, "
+            "entscheidet die Spielleitung. Sonst zeigt ein rotes Kreuz, wo er "
+            "wirklich liegt, und die Spielleitung klickt auf Raus."
         ),
         "map.file_caption": (
             "Ein Ort pro Zeile: Name, Breitengrad und Längengrad, z. B. "
@@ -935,7 +940,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "map.error_columns": (
             "{count} Spalten gefunden. Schreibe Name, Breitengrad und "
-            "Längengrad, oder nur den Namen."
+            "Längengrad oder nur den Namen."
         ),
         "map.error_number": (
             "„{value}“ ist keine Zahl. Nutze einen Punkt oder ein Komma als "
@@ -950,51 +955,52 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "liegen."
         ),
         "map.lookup_offline": (
-            "{file}: Bei einigen Orten fehlt die Position, und ohne Internet "
+            "{file}: Nicht jeder Ort hat eine Position, und ohne Internet "
             "kann sie nicht nachgeschlagen werden. Ergänze sie in der Datei "
-            "oder versuche es später noch einmal. Zeilen: {lines}"
+            "oder versuche es später noch einmal. Betroffen: Zeile {lines}"
         ),
         "map.not_found": (
-            "{file}: Einige Orte wurden online nicht gefunden. Prüfe die "
-            "Schreibweise oder ergänze ihre Positionen in der Datei. Zeilen: "
-            "{lines}"
+            "{file}: Nicht jeder Ort wurde online gefunden. Prüfe die "
+            "Schreibweise oder ergänze die Position in der Datei. Betroffen: "
+            "Zeile {lines}"
         ),
         "map.offline": (
             "Keine Internetverbindung: Die Landkarte kann nicht geladen "
-            "werden, nur die Punkte sind zu sehen. Orte, die nicht auf der "
-            "Karte sind, können nicht nachgeschlagen werden. Das Spiel läuft "
+            "werden, nur die Punkte sind zu sehen. Orte, die keiner der "
+            "Punkte sind, können nicht nachgeschlagen werden. Das Spiel läuft "
             "trotzdem: Klicke die Punkte an und entscheide selbst. Die "
             "anderen Spiele sind nicht betroffen."
         ),
         "map.picked": "Punkt {point}",
         "map.reveal": "Namen aufdecken",
         "map.click_named_point": (
-            "Oder klicke seinen Punkt auf der Karte an, wenn du weißt, wo er "
-            "liegt."
+            "Oder klicke den Punkt des genannten Orts direkt auf der Karte "
+            "an."
         ),
         "map.check_near_as": (
             "{answer} wurde online als {place} gefunden, nahe bei Punkt "
             "{point}. Hat das Team diesen Punkt gemeint?"
         ),
         "map.check_miss": (
-            "{answer} ist nicht auf der Karte. Das rote Kreuz zeigt, wo der "
-            "Ort wirklich liegt."
+            "{answer} gehört nicht zu den Punkten. Das rote Kreuz zeigt, wo "
+            "der Ort wirklich liegt. Klicke auf Raus."
         ),
         "map.check_miss_as": (
-            "{answer} ist nicht auf der Karte. Online wurde {place} gefunden; "
-            "das rote Kreuz zeigt, wo der Ort liegt."
+            "{answer} gehört nicht zu den Punkten. Online wurde {place} "
+            "gefunden; das rote Kreuz zeigt, wo der Ort liegt. Klicke auf "
+            "Raus."
         ),
         "map.check_not_found": (
-            "{answer} wurde weder auf der Karte noch online gefunden. Prüfe "
-            "die Schreibweise, klicke den Punkt an oder setze das Team auf "
+            "{answer} wurde weder bei den Punkten noch online gefunden. Prüfe "
+            "die Schreibweise oder klicke den Punkt an. Sonst ist das Team "
             "raus."
         ),
         "map.check_offline": (
-            "{answer} ist nicht auf der Karte. Ohne Internet kann der Ort "
-            "nicht nachgeschlagen werden."
+            "{answer} gehört nicht zu den Punkten, und ohne Internet kann der "
+            "Ort nicht nachgeschlagen werden. Entscheide selbst."
         ),
         "map.check_refused": (
-            "{answer} ist nicht auf der Karte. Die Ortssuche hat nicht "
+            "{answer} gehört nicht zu den Punkten. Die Ortssuche hat nicht "
             "geantwortet; versuche es gleich noch einmal oder entscheide "
             "selbst."
         ),
@@ -1011,6 +1017,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "map.end_round_caption": (
             "Zum Beispiel, wenn kein Team mehr einen Punkt findet. Die Teams, "
             "die noch dabei sind, teilen sich Platz 1."
+        ),
+        "map.lookup_refused": (
+            "{file}: Die Ortssuche hat nicht geantwortet. Versuche es gleich "
+            "noch einmal oder ergänze die Positionen in der Datei. Betroffen: "
+            "Zeile {lines}"
         ),
         "map.removed_team": "Entferntes Team",
         "history.empty": "Es wurden noch keine Spiele gespeichert.",

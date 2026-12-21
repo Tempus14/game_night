@@ -75,8 +75,9 @@ def is_online() -> bool:
     try:
         _fetch(BASEMAP_STYLE, timeout=3)
         online = True
-    except GeoServiceError:
-        online = False
+    except GeoServiceError as error:
+        # A refused request still means there is a connection.
+        online = error.kind != OFFLINE
 
     _last_check = (time.monotonic(), online)
     return online

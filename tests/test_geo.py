@@ -114,3 +114,12 @@ def test_connection_check_is_kept_for_a_while(requests) -> None:
 
 def test_offline_is_reported() -> None:
     assert not geo.is_online()
+
+
+def test_a_refused_map_background_still_counts_as_online(monkeypatch) -> None:
+    def fetch(url: str, *, timeout: float) -> bytes:
+        raise geo.GeoServiceError("403 Forbidden", geo.REFUSED)
+
+    monkeypatch.setattr(geo, "_fetch", fetch)
+
+    assert geo.is_online()

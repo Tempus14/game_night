@@ -1367,16 +1367,16 @@ def _map_round(app: AppTest):
     return app.session_state["map_points_game"].current_round
 
 
-def _pick(app: AppTest, name: str) -> AppTest:
-    """Click a point on the map. AppTest cannot click on a map, so this does
-    what the click does."""
+def _pick(app: AppTest, name: str, *, reveal: bool = True) -> AppTest:
+    """Click a point on the map, and reveal its name. AppTest cannot click on
+    a map, so this does what the click does."""
     game = app.session_state["map_points_game"]
     point = next(point for point in game.current_round.points if point.name == name)
     app.session_state["map_points_game"] = game.with_current_round(
         game.current_round.with_pending(point.id)
     )
     app.run()
-    return _click(app, "Reveal name")
+    return _click(app, "Reveal name") if reveal else app
 
 
 def _answer(app: AppTest, answer: str) -> AppTest:
@@ -1445,9 +1445,16 @@ def test_map_points_wrong_name_puts_the_team_out() -> None:
     assert _map_round(app).missed_point_ids() == {"3"}
 
 
-def test_map_points_picked_point_can_be_taken_back() -> None:
+def test_map_points_revealed_name_cannot_be_taken_back() -> None:
     app = _start_map_points()
     _pick(app, "Köln")
+
+    assert next(b for b in app.button if b.label == "Take back last step").disabled
+
+
+def test_map_points_picked_point_can_be_taken_back() -> None:
+    app = _start_map_points()
+    _pick(app, "Köln", reveal=False)
 
     _click(app, "Take back last step")
 
@@ -1481,7 +1488,7 @@ def test_map_points_wrong_place_is_drawn(monkeypatch) -> None:
 
     _answer(app, "Paris")
 
-    assert app.error[0].value.startswith("Paris is not on the map.")
+    assert app.error[0].value.startswith("Paris is not one of the points.")
     _click(app, "✗ Out")
     assert _map_round(app).active_team_ids() == ["b", "c"]
     assert [miss.name for miss in _map_round(app).misses()] == ["Paris"]
@@ -1495,7 +1502,7 @@ def test_map_points_place_close_to_a_point_can_count(monkeypatch) -> None:
 
     # Revealed and decided as a picked point.
     assert _map_round(app).pending == "3" and _map_round(app).shown
-    assert any("close to point 3" in item.value for item in app.caption)
+    assert any("close to point 3" in item.value for item in app.info)
     _click(app, "✓ Right")
     assert _map_round(app).named_point_ids() == {"3": "a"}
 
@@ -1509,9 +1516,22 @@ def test_map_points_wrong_place_close_to_a_revealed_point_is_drawn(
 
     _answer(app, "Potsdam")
 
-    assert app.error[0].value.startswith("Potsdam is not on the map.")
+    assert app.error[0].value.startswith("Potsdam is not one of the points.")
     _click(app, "✗ Out")
     assert [miss.name for miss in _map_round(app).misses()] == ["Potsdam"]
+
+
+def test_map_points_named_place_close_to_a_revealed_point_is_revealed(
+    monkeypatch,
+) -> None:
+    _online(monkeypatch, {"Cologne": ("Köln", 50.94, 6.958)})
+    app = _start_map_points("name")
+    _answer(app, "Köln")
+
+    _answer(app, "Cologne")
+
+    assert "Cologne is already revealed." in [item.value for item in app.warning]
+    assert _map_round(app).pending == ""
 
 
 def test_map_points_two_previews_can_be_shown() -> None:

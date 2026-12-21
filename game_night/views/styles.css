@@ -575,12 +575,16 @@ h1 {
 }
 
 .map-last {
-    border-left: 0.35rem solid var(--team-color);
     color: var(--text-color);
     font-size: 1.15rem;
     font-weight: 700;
+    min-height: 1.8rem;
     overflow-wrap: anywhere;
     padding-left: 0.6rem;
+}
+
+.map-last-team {
+    border-left: 0.35rem solid var(--team-color);
 }
 
 [class*="st-key-mp_frame_"] {

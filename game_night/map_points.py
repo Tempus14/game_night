@@ -38,11 +38,12 @@ POINT_AND_NAME = "point"
 NAME_ANY = "name"
 MODES = (POINT_AND_NAME, NAME_ANY)
 
-# A place that is named, but not found among the hidden points, may still be
-# meant as one of them: "Cologne" for "Köln". It is if it lies this close, or
-# closer on a large map.
+# A place that is named, but not found among the points, may still be meant
+# as one of them: "Cologne" for "Köln". It is if it lies this close: a bit
+# more on a large map, but never so far that a neighbouring town counts.
 NEAR_KM = 15
-NEAR_SHARE_OF_MAP = 0.03
+NEAR_SHARE_OF_MAP = 0.01
+NEAR_MAX_KM = 40
 
 
 class PointListError(ValueError):
@@ -254,8 +255,9 @@ class MapRound:
         return self._with_turn(False, Reveal(len(self.turns), miss=miss))
 
     def with_end(self) -> "MapRound":
-        """The host ends the round. A picked point is hidden again."""
-        if not self.started:
+        """The host ends the round. A picked point is hidden again, unless
+        its name was shown: then the host has to decide first."""
+        if not self.started or self.shown:
             return self
 
         return replace(
@@ -267,7 +269,11 @@ class MapRound:
 
     def without_last_turn(self) -> "MapRound":
         """Take back the last click: a picked point, ending the round, or else
-        the last turn."""
+        the last turn. A name that was shown cannot be hidden again: everybody
+        has seen it, so the host has to decide first."""
+        if self.shown:
+            return self
+
         if self.pending:
             return replace(self, pending="", shown=False)
 
@@ -474,11 +480,15 @@ def _delimiter(text: str) -> str:
         return ";"
 
     # Commas only, as English spreadsheets save CSV files: the positions then
-    # use decimal points, as in `Berlin,52.52,13.40`.
-    number = r"\s*[+\-\u2212]?\d+(\.\d+)?\s*"
+    # use decimal points, as in `Berlin,52.52,13.40` or `"Washington, D.C.",
+    # 38.9,-77.0`. Empty position columns count too: `Berlin,,`.
+    number = r"\s*[+\-\u2212\u2013]?\d+(\.\d+)?\s*"
+    name = r'(?:\s*"[^"]*"\s*|[^,"]*)'
     lines = [line for line in text.splitlines() if line.strip()]
 
-    if any(re.fullmatch(rf"[^,]*,{number},{number},*", line) for line in lines):
+    if any(
+        re.fullmatch(rf"{name},({number})?,({number})?,*", line) for line in lines
+    ):
         return ","
 
     return ";"
@@ -557,20 +567,18 @@ def distance_km(lat_a: float, lon_a: float, lat_b: float, lon_b: float) -> float
     return 2 * 6371 * math.asin(min(1, math.sqrt(a)))
 
 
-def near_point(
-    points: list[MapPoint],
-    lat: float,
-    lon: float,
-    *,
-    all_points: tuple[MapPoint, ...],
-) -> MapPoint | None:
+def near_point(points: tuple[MapPoint, ...], lat: float, lon: float) -> MapPoint | None:
     """The point this position may be meant for, if one is close enough. How
-    close depends on the size of the whole map."""
+    close depends on the size of the map. All points are looked at, so that a
+    place close to a revealed point is not taken for a hidden neighbour."""
     if not points:
         return None
 
     nearest = min(points, key=lambda point: distance_km(point.lat, point.lon, lat, lon))
-    limit = max(NEAR_KM, NEAR_SHARE_OF_MAP * _map_size_km(all_points))
+    limit = min(
+        max(NEAR_KM, NEAR_SHARE_OF_MAP * _map_size_km(points)),
+        NEAR_MAX_KM,
+    )
 
     if distance_km(nearest.lat, nearest.lon, lat, lon) <= limit:
         return nearest
@@ -586,18 +594,38 @@ def _map_size_km(points: tuple[MapPoint, ...]) -> float:
 # Map view
 
 
-def bounds(points) -> tuple[float, float, float, float]:
-    """South, west, north and east of the points.
+def meridian_shift(points) -> float | None:
+    """For points on both sides of the 180th meridian that belong together,
+    such as Fiji and Samoa: how to draw them next to each other, see
+    `map_lon`. None for all other maps, also for a map of the whole world.
 
-    Points on both sides of the 180th meridian, such as Fiji and Samoa, are
-    kept together: then east is more than 180.
+    Western longitudes are first moved east of 180. If the middle of the
+    points is then east of 180 too, everything is moved back by 360, because
+    the map keeps its centre between -180 and 180.
     """
-    lats = [point.lat for point in points]
     lons = [point.lon for point in points]
+    shifted = [lon + 360 if lon < 0 else lon for lon in lons]
 
-    if max(lons) - min(lons) > 180:
-        lons = [lon + 360 if lon < 0 else lon for lon in lons]
+    if not max(shifted) - min(shifted) <= 180 < max(lons) - min(lons):
+        return None
 
+    return -360.0 if (min(shifted) + max(shifted)) / 2 > 180 else 0.0
+
+
+def map_lon(lon: float, shift: float | None) -> float:
+    """The longitude to draw, see `meridian_shift`."""
+    if shift is None:
+        return lon
+
+    return (lon + 360 if lon < 0 else lon) + shift
+
+
+def bounds(points) -> tuple[float, float, float, float]:
+    """South, west, north and east of the points, as drawn: across the 180th
+    meridian, west or east lie beyond 180."""
+    shift = meridian_shift(points)
+    lats = [point.lat for point in points]
+    lons = [map_lon(point.lon, shift) for point in points]
     return min(lats), min(lons), max(lats), max(lons)
 
 
@@ -605,25 +633,22 @@ def view_for(points) -> tuple[float, float, float]:
     """Latitude, longitude and zoom that show all points, with some room."""
     south, west, north, east = bounds(points)
     lat = (south + north) / 2
+    # Between -180 and 180, see `meridian_shift`.
     lon = (west + east) / 2
-
-    if lon > 180:
-        lon -= 360
-
     # Web maps stretch the north-south direction away from the equator.
     stretch = 1 / max(math.cos(math.radians(lat)), 0.2)
     span = max(east - west, (north - south) * stretch * 1.6, 0.05)
-    zoom = math.log2(360 / span) - 0.35
+    zoom = math.log2(360 / span) - 0.15
     return lat, lon, round(min(max(zoom, 1.0), 12.0), 2)
 
 
 def search_bounds(points) -> tuple[float, float, float, float] | None:
     """The area in which a named place is searched first: the map, and as
     much again around it. None across the 180th meridian."""
-    south, west, north, east = bounds(points)
-
-    if east > 180:
+    if meridian_shift(points) is not None:
         return None
+
+    south, west, north, east = bounds(points)
 
     lat_room = max((north - south) / 2, 1)
     lon_room = max((east - west) / 2, 1)
