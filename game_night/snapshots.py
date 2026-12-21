@@ -7,10 +7,11 @@ is the shorter form for the game history.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import asdict
-from typing import Any
+from dataclasses import asdict, fields, is_dataclass
+from functools import lru_cache
+from typing import Any, get_args, get_origin, get_type_hints
 
-from game_night.higher_lower import Guess, HigherLowerGame, Item, SetRound
+from game_night.higher_lower import Guess, HigherLowerGame, Item, Number, SetRound
 from game_night.map_points import MapPoint, MapRound, Miss, Reveal
 from game_night.sudden_death import EliminationRound, SuddenDeathGame, Turn
 
@@ -38,6 +39,8 @@ def game_from_snapshot(mode: str, data: Any) -> RunningGame:
 
 def _check(game: RunningGame) -> None:
     """Fail now rather than in the middle of the game."""
+    _check_types(game)
+
     if not game.id or not 0 <= game.current < len(game.rounds):
         raise ValueError("no current round")
 
@@ -50,6 +53,31 @@ def _check(game: RunningGame) -> None:
 
         if isinstance(game_round, MapRound):
             _check_map(game_round)
+
+
+def _check_types(value: Any) -> None:
+    """Dataclasses accept any type, for example a text as the value of a word."""
+    for name, hint in _field_types(type(value)):
+        _check_type(getattr(value, name), hint)
+
+
+def _check_type(value: Any, hint: Any) -> None:
+    if get_origin(hint) is tuple:
+        for item in value:
+            _check_type(item, get_args(hint)[0])
+    elif is_dataclass(value):
+        _check_types(value)
+    elif hint in (float, Number):
+        if type(value) not in (int, float):
+            raise TypeError("not a number")
+    elif hint in (bool, int, str) and type(value) is not hint:
+        raise TypeError(f"not of type {hint.__name__}")
+
+
+@lru_cache
+def _field_types(cls: type) -> tuple[tuple[str, Any], ...]:
+    hints = get_type_hints(cls)
+    return tuple((field.name, hints[field.name]) for field in fields(cls))
 
 
 def _check_map(map_round: MapRound) -> None:

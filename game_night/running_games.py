@@ -30,6 +30,10 @@ _LOCK = RLock()
 _LOGGER = logging.getLogger(__name__)
 
 
+class DamagedGameError(Exception):
+    """The file cannot be used. It has been put aside."""
+
+
 @dataclass(frozen=True)
 class SavedGame:
     game: RunningGame
@@ -39,17 +43,21 @@ class SavedGame:
 
 
 def load_running_game(mode: str) -> SavedGame | None:
-    """The saved game of this mode, if there is one that can be continued. A
-    damaged file is put aside."""
+    """The saved game of this mode, if there is one that can be continued.
+    Raises OSError if the file exists but cannot be read at the moment."""
+    try:
+        return _read(mode)
+    except DamagedGameError:
+        return None
+
+
+def _read(mode: str) -> SavedGame | None:
     path = _path(mode)
 
     with _LOCK:
         try:
             content = path.read_bytes()
         except FileNotFoundError:
-            return None
-        except OSError:
-            _LOGGER.warning("Could not read %s", path, exc_info=True)
             return None
 
         try:
@@ -63,10 +71,10 @@ def load_running_game(mode: str) -> SavedGame | None:
                 window=str(data["window"]),
                 saved_at=datetime.fromisoformat(data["saved_at"]),
             )
-        except (KeyError, SnapshotError, TypeError, ValueError):
+        except (KeyError, SnapshotError, TypeError, ValueError) as error:
             _LOGGER.warning("Could not use %s", path, exc_info=True)
             _put_aside(path)
-            return None
+            raise DamagedGameError(mode) from error
 
 
 def save_running_game(mode: str, game: RunningGame, window: str) -> None:
@@ -86,7 +94,11 @@ def update_running_game(mode: str, game: RunningGame, window: str) -> bool:
     """Save the progress. Returns False if the file no longer belongs to this
     game and window, because the game was continued or ended elsewhere."""
     with _LOCK:
-        saved = load_running_game(mode)
+        try:
+            saved = _read(mode)
+        except DamagedGameError:
+            save_running_game(mode, game, window)
+            return True
 
         if saved is None or saved.game.id != game.id or saved.window != window:
             return False
@@ -125,7 +137,11 @@ def delete_running_game(mode: str, game_id: str, window: str | None = None) -> N
 def delete_all_running_games() -> None:
     with _LOCK:
         for mode in RUNNING_MODES:
-            _path(mode).unlink(missing_ok=True)
+            try:
+                _path(mode).unlink(missing_ok=True)
+            except OSError:
+                # The other games are deleted all the same.
+                _LOGGER.warning("Could not delete %s", _path(mode), exc_info=True)
 
 
 def _path(mode: str) -> Path:

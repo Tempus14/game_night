@@ -96,6 +96,8 @@ def test_a_running_game_is_the_same_after_loading(mode) -> None:
         {"team_ids": ["a", "x"]},
         {"id": ""},
         {"unknown": 1},
+        {"name": 5},
+        {"current": 0.0},
     ],
 )
 def test_a_snapshot_that_does_not_fit_is_refused(mode, change) -> None:
@@ -103,6 +105,14 @@ def test_a_snapshot_that_does_not_fit_is_refused(mode, change) -> None:
 
     with pytest.raises(SnapshotError):
         game_from_snapshot(mode, {**data, **change})
+
+
+def test_a_word_without_a_number_is_refused() -> None:
+    data = json.loads(json.dumps(game_to_snapshot(_higher_lower())))
+    data["rounds"][0]["items"][0]["value"] = "8849"
+
+    with pytest.raises(SnapshotError):
+        game_from_snapshot("higher_lower", data)
 
 
 def test_a_snapshot_with_an_unknown_point_is_refused() -> None:

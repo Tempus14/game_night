@@ -2,6 +2,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
@@ -1799,3 +1800,62 @@ def test_the_game_goes_on_if_its_progress_cannot_be_saved(monkeypatch) -> None:
 
     assert not app.warning
     assert len(load_running_game("name_one_more").game.current_round.turns) == 2
+
+
+def test_an_outdated_window_cannot_save_the_result() -> None:
+    first = _play_nom(_start_name_one_more(), "x")
+    second = _open("name_one_more_game")
+    _click(second, "Continue")
+
+    _play_nom(first, "x")
+    _click(first, "End Game and Save Result")
+
+    assert any("continued in another window" in item for item in _errors(first))
+    assert load_state().games == []
+
+    _play_nom(second, "x")
+    _click(second, "End Game and Save Result")
+
+    assert len(load_state().games) == 1
+
+
+def test_an_outdated_setup_does_not_replace_a_running_game() -> None:
+    outdated = _open("name_one_more_game")
+    game = _start_name_one_more().session_state["name_one_more_game"]
+
+    _click(outdated, "Start game")
+
+    assert "name_one_more_game" not in outdated.session_state
+    assert "Continue" in [button.label for button in outdated.button]
+    assert load_running_game("name_one_more").game == game
+
+
+def test_a_game_from_before_a_code_change_can_still_be_continued() -> None:
+    app = _start_name_one_more()
+    # Streamlit loads changed modules again. Older objects then belong to a
+    # class that no longer exists.
+    app.session_state["name_one_more_game"] = object()
+    app.run()
+
+    assert "Continue" in [button.label for button in app.button]
+
+
+def test_the_menu_marks_an_interrupted_game(monkeypatch) -> None:
+    titles = []
+    page = st.Page
+
+    def record(*args, **kwargs):
+        titles.append(kwargs["title"])
+        return page(*args, **kwargs)
+
+    monkeypatch.setattr(st, "Page", record)
+    app = _start_name_one_more()
+    assert "Name One More" in titles
+    assert "Name One More (running)" not in titles
+
+    _open("scoreboard")
+    assert "Name One More (running)" in titles
+
+    titles.clear()
+    _abandon(app, "name_one_more_game")
+    assert "Name One More (running)" not in titles

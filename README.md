@@ -78,12 +78,13 @@ Each view has its own module in `game_night/views/`. To add a game with the mode
 
 The games that are played live in the app are saved after every step, in
 `data/running/`. After reloading the page or restarting the app, the setup of
-the game offers to continue or discard the interrupted game. The timer then
-starts again for the current turn.
+the game offers to continue or discard the interrupted game, and the menu
+marks it as running. After continuing, the timer restarts for the current turn.
 
-One game per type is kept. If it is continued in another window, the first
-window shows a warning and no longer saves its progress. Files loaded in the
-setup and results that are being entered are not kept.
+Only one interrupted game is kept for each of the three live games. If it is
+continued in another window, the first window shows a warning and can no longer
+save the progress or the result. Files loaded in the setup and results that are
+being entered are lost on a reload.
 
 ## Higher / Lower
 

@@ -20,6 +20,7 @@ from game_night.running_games import (
     update_running_game,
 )
 from game_night.snapshots import RUNNING_MODES, RunningGame
+from game_night.storage import StateFileError, load_state
 from game_night.views.common import plain, text
 from game_night.views.confirming import confirm
 
@@ -50,9 +51,11 @@ def keep_running_games() -> None:
                     saves[mode] = game.id
                 elif not update_running_game(mode, game, _window_id()):
                     problems[mode] = "running.taken_over"
-            elif mode in saves:
+            elif game is None and mode in saves:
                 # Abandoned, saved or reset. A window without a game, such as
-                # a reloaded one, must not delete the file.
+                # a reloaded one, must not delete the file. Anything else is a
+                # game from before the code of the app changed: it can still
+                # be continued from the file.
                 delete_running_game(mode, saves[mode], _window_id())
                 del saves[mode]
         except OSError:
@@ -84,11 +87,40 @@ def render_start(
             label,
             type="primary",
             disabled=disabled,
-            on_click=start,
+            on_click=_start_unless_interrupted,
+            args=(mode, start),
             key=f"start_{mode}",
         )
     elif st.button(label, disabled=disabled, key=f"start_{mode}"):
         confirm("replace", start)
+
+
+def _start_unless_interrupted(mode: str, start: Callable[[], None]) -> None:
+    # Another window may have started a game since this page was drawn. It is
+    # then shown instead, and the next click asks.
+    try:
+        state = load_state()
+    except StateFileError:
+        return
+
+    if _interrupted_game(state, mode) is None:
+        start()
+
+
+def interrupted_pages(state: AppState) -> set[str]:
+    """The pages of games that were interrupted or run in another window. They
+    are marked in the menu: after a restart, the app opens with the scoreboard.
+    """
+    saves = st.session_state.get(SAVES_KEY, {})
+    return {
+        _game_key(mode)
+        for mode in RUNNING_MODES
+        # The file of a game that was just abandoned here is deleted later in
+        # the same run.
+        if mode not in saves
+        and st.session_state.get(_game_key(mode)) is None
+        and _interrupted_game(state, mode) is not None
+    }
 
 
 def render_interrupted_game(state: AppState, mode: str) -> None:
@@ -113,8 +145,8 @@ def render_interrupted_game(state: AppState, mode: str) -> None:
             )
         )
         st.caption(text("running.other_window"))
-        columns = st.columns(2)
-        columns[0].button(
+        buttons = st.container(horizontal=True, gap="small")
+        buttons.button(
             text("running.continue"),
             type="primary",
             key=f"continue_{mode}",
@@ -122,7 +154,7 @@ def render_interrupted_game(state: AppState, mode: str) -> None:
             args=(mode, game.id),
         )
 
-        if columns[1].button(text("running.discard"), key=f"discard_{mode}"):
+        if buttons.button(text("running.discard"), key=f"discard_{mode}"):
             confirm("discard", partial(_discard, mode, game.id))
 
 
@@ -132,6 +164,20 @@ def forget_saved_result(game: GameResult) -> None:
         _discard(game.mode, str(game.details.get("game_id", "")))
 
 
+def is_continued_elsewhere(game: GameResult) -> bool:
+    """Whether another window has taken over the game, so that this result may
+    be outdated."""
+    if game.mode not in RUNNING_MODES:
+        return False
+
+    saved = _load(game.mode)
+    return (
+        saved is not None
+        and saved.game.id == game.details.get("game_id")
+        and saved.window != _window_id()
+    )
+
+
 def is_already_saved(state: AppState, game_id: object) -> bool:
     return bool(game_id) and any(
         game.details.get("game_id") == game_id for game in state.games
@@ -139,12 +185,20 @@ def is_already_saved(state: AppState, game_id: object) -> bool:
 
 
 def _interrupted_game(state: AppState, mode: str) -> SavedGame | None:
-    saved = load_running_game(mode)
+    saved = _load(mode)
 
     if saved is None or is_already_saved(state, saved.game.id):
         return None
 
     return saved
+
+
+def _load(mode: str) -> SavedGame | None:
+    try:
+        return load_running_game(mode)
+    except OSError:
+        _LOGGER.warning("Could not read the running game", exc_info=True)
+        return None
 
 
 def _continue(mode: str, game_id: str) -> None:
@@ -153,7 +207,7 @@ def _continue(mode: str, game_id: str) -> None:
     except OSError:
         # The game can still be played. Saving is tried again as for a new
         # game.
-        saved = load_running_game(mode)
+        saved = _load(mode)
         game = saved.game if saved and saved.game.id == game_id else None
     else:
         if game is not None:

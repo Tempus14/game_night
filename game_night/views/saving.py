@@ -24,7 +24,11 @@ from game_night.views.common import (
     text,
 )
 from game_night.views.drafts import finish_drafts
-from game_night.views.running import forget_saved_result, is_already_saved
+from game_night.views.running import (
+    forget_saved_result,
+    is_already_saved,
+    is_continued_elsewhere,
+)
 
 
 # The second click of a double-click runs the save again with the same inputs.
@@ -78,6 +82,9 @@ def _add_game(game: GameResult) -> bool:
         # A live game may have been continued and saved in another window.
         if is_already_saved(state, game.details.get("game_id")):
             raise StateChangeError("game.already_saved")
+
+        if is_continued_elsewhere(game):
+            raise StateChangeError("game.continued_elsewhere")
 
         return replace(state, games=[*state.games, game])
 

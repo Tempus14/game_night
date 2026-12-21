@@ -20,6 +20,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.menu.name_one_more_game": "Name One More",
         "nav.menu.map_points_game": "Name the Map Point",
         "nav.menu.history": "Game history",
+        "nav.interrupted": "{name} (running)",
         "nav.scoreboard": "Scoreboard",
         "nav.teams": "Teams",
         "nav.simple_game": "Add Simple Game",
@@ -103,11 +104,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "game.already_saved": (
             "The result of this game has already been saved, probably in "
-            "another window. You can abandon the game here."
+            "another window. You can abandon the game here, the saved result "
+            "is kept."
+        ),
+        "game.continued_elsewhere": (
+            "This game was continued in another window, so its result is not "
+            "saved here. Finish it there, or reload this page and continue it "
+            "from there."
         ),
         "running.title": "Interrupted game",
         "running.found": (
-            "{name}: round {number} of {count}, last saved at {time}."
+            "{name}: round {number} of {count}, last saved: {time}."
         ),
         "running.other_window": (
             "If the game is still open in another window, continue it in only "
@@ -116,9 +123,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "running.continue": "Continue",
         "running.discard": "Discard",
         "running.taken_over": (
-            "This game was continued or ended in another window. Go on "
-            "playing there: what you do here is lost when the page is "
-            "reloaded."
+            "This game was continued or ended in another window. If it is "
+            "still running, only go on playing there. What you do here is no "
+            "longer saved."
         ),
         "running.save_failed": (
             "The progress of this game cannot be saved at the moment. You can "
@@ -539,11 +546,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dialog.reset_results": "Reset results and keep teams",
         "dialog.reset_all": "Reset whole session including teams",
         "dialog.reset_results_warning": (
-            "All game history and evening points will be removed. Teams stay "
-            "configured."
+            "All game history, evening points and interrupted games will be "
+            "removed. Teams stay configured."
         ),
         "dialog.reset_all_warning": (
-            "All teams, game history, and evening points will be removed."
+            "All teams, game history, evening points and interrupted games "
+            "will be removed."
         ),
         "dialog.reset_none_info": "No saved data will be changed.",
         "dialog.apply_selection": "Apply selection",
@@ -620,6 +628,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.menu.name_one_more_game": "Einer geht noch",
         "nav.menu.map_points_game": "Kartenpunkte benennen",
         "nav.menu.history": "Spielverlauf",
+        "nav.interrupted": "{name} (läuft)",
         "nav.scoreboard": "Punktestand",
         "nav.teams": "Teams",
         "nav.simple_game": "Einfaches Spiel",
@@ -704,11 +713,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "game.already_saved": (
             "Das Ergebnis dieses Spiels wurde schon gespeichert, vermutlich in "
-            "einem anderen Fenster. Du kannst das Spiel hier abbrechen."
+            "einem anderen Fenster. Du kannst das Spiel hier abbrechen, das "
+            "gespeicherte Ergebnis bleibt erhalten."
+        ),
+        "game.continued_elsewhere": (
+            "Dieses Spiel wurde in einem anderen Fenster fortgesetzt, deshalb "
+            "wird das Ergebnis hier nicht gespeichert. Spiele es dort zu Ende "
+            "oder lade diese Seite neu und setze das Spiel hier fort."
         ),
         "running.title": "Unterbrochenes Spiel",
         "running.found": (
-            "{name}: Runde {number} von {count}, zuletzt gespeichert um {time}."
+            "{name}: Runde {number} von {count}, zuletzt gespeichert: {time}."
         ),
         "running.other_window": (
             "Falls das Spiel noch in einem anderen Fenster offen ist, spiele "
@@ -718,8 +733,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "running.discard": "Verwerfen",
         "running.taken_over": (
             "Dieses Spiel wurde in einem anderen Fenster fortgesetzt oder "
-            "beendet. Spiele dort weiter: Was du hier machst, geht beim "
-            "Neuladen der Seite verloren."
+            "beendet. Falls es noch läuft, spiele nur dort weiter. Was du "
+            "hier machst, wird nicht mehr gespeichert."
         ),
         "running.save_failed": (
             "Der Stand dieses Spiels kann gerade nicht gespeichert werden. Du "
@@ -1167,12 +1182,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dialog.reset_results": "Ergebnisse zurücksetzen und Teams behalten",
         "dialog.reset_all": "Ganze Sitzung inklusive Teams zurücksetzen",
         "dialog.reset_results_warning": (
-            "Der gesamte Spielverlauf und alle Abendpunkte werden entfernt. "
-            "Die Teams bleiben konfiguriert."
+            "Der gesamte Spielverlauf, alle Abendpunkte und unterbrochene "
+            "Spiele werden entfernt. Die Teams bleiben konfiguriert."
         ),
         "dialog.reset_all_warning": (
-            "Alle Teams, der gesamte Spielverlauf und alle Abendpunkte werden "
-            "entfernt."
+            "Alle Teams, der gesamte Spielverlauf, alle Abendpunkte und "
+            "unterbrochene Spiele werden entfernt."
         ),
         "dialog.reset_none_info": "Gespeicherte Daten werden nicht geändert.",
         "dialog.apply_selection": "Auswahl anwenden",

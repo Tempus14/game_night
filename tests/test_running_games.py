@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -84,5 +85,47 @@ def test_a_damaged_time_is_put_aside() -> None:
     path = RUNNING_DIR / f"{MODE}.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     path.write_text(json.dumps({**data, "saved_at": "soon"}), encoding="utf-8")
+
+    assert load_running_game(MODE) is None
+
+
+def test_a_file_that_was_damaged_during_the_game_is_written_again() -> None:
+    game = _game()
+    save_running_game(MODE, game, "one")
+    (RUNNING_DIR / f"{MODE}.json").write_text("{", encoding="utf-8")
+
+    assert update_running_game(MODE, game, "one")
+    assert load_running_game(MODE).game == game
+
+
+def test_a_file_that_cannot_be_read_is_not_taken_for_missing(monkeypatch) -> None:
+    game = _game()
+    save_running_game(MODE, game, "one")
+
+    def fail(self) -> bytes:
+        raise PermissionError
+
+    monkeypatch.setattr(Path, "read_bytes", fail)
+
+    with pytest.raises(PermissionError):
+        update_running_game(MODE, game, "one")
+
+    with pytest.raises(PermissionError):
+        delete_running_game(MODE, game.id)
+
+
+def test_a_locked_file_does_not_keep_the_other_games(monkeypatch) -> None:
+    game = _game()
+    save_running_game(MODE, game, "one")
+    unlink = Path.unlink
+
+    def fail_for_one(self, missing_ok=False) -> None:
+        if self.stem == "higher_lower":
+            raise PermissionError
+
+        unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", fail_for_one)
+    delete_all_running_games()
 
     assert load_running_game(MODE) is None
