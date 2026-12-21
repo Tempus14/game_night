@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
+from streamlit.util import calc_hash
 
 from game_night import storage
 from game_night.models import AppState, GameResult, Team
@@ -29,14 +30,22 @@ def _open(view: str) -> AppTest:
 
 
 def _switch(app: AppTest, view: str) -> AppTest:
-    app.radio(key="selected_view").set_value(view).run()
+    # AppTest.switch_page only knows pages from files. A page from a function
+    # is found by the hash of its URL path, which is the view id.
+    app._page_hash = calc_hash(view)
+    app.run()
     assert not app.exception
+    assert _view(app) == view
 
     if view.endswith("_game"):
         # Streamlit warns if a widget has both a default and a kept value.
         assert not app.warning
 
     return app
+
+
+def _view(app: AppTest) -> str:
+    return app.session_state["_rendered_view"][0]
 
 
 def _click(app: AppTest, label: str) -> AppTest:
@@ -103,9 +112,9 @@ def test_inputs_survive_switching_language() -> None:
     app.number_input(key="multi_round_round_count").set_value(5).run()
     app.number_input(key="multi_round_points_5_a").set_value(7).run()
 
-    app.radio(key="locale").set_value("de").run()
+    app.segmented_control(key="locale").set_value("de").run()
 
-    assert app.radio(key="selected_view").value == "multi_round_game"
+    assert _view(app) == "multi_round_game"
     assert app.number_input(key="multi_round_round_count").value == 5
     assert app.number_input(key="multi_round_points_5_a").value == 7
 
@@ -115,16 +124,30 @@ def test_input_mode_survives_switching_language() -> None:
     app.radio(key="multi_round_input_mode").set_value("rank").run()
     app.number_input(key="multi_round_rank_a").set_value(3).run()
 
-    app.radio(key="locale").set_value("de").run()
+    app.segmented_control(key="locale").set_value("de").run()
 
     assert app.radio(key="multi_round_input_mode").value == "rank"
     assert app.number_input(key="multi_round_rank_a").value == 3
 
 
+def test_language_survives_going_to_the_scoreboard_after_saving() -> None:
+    app = _open("history")
+    app.segmented_control(key="locale").set_value("de").run()
+
+    # Set by saving a game. Simulated here, because AppTest fails on game
+    # views in German: their radios translate their options.
+    app.session_state["_target_view"] = "scoreboard"
+    app.run()
+
+    assert not app.exception
+    assert _view(app) == "scoreboard"
+    assert app.session_state["locale"] == "de"
+
+
 def test_inputs_are_cleared_after_saving() -> None:
     app = _open("simple_game")
     _save_simple_game(app, "Darts")
-    assert app.radio(key="selected_view").value == "scoreboard"
+    assert _view(app) == "scoreboard"
 
     # Checked directly: reopening the view after a rerun fails in AppTest on
     # older Streamlit versions, although it works in the app.
@@ -372,7 +395,7 @@ def test_a_failed_backup_does_not_save_a_game_twice(monkeypatch) -> None:
 
     _save_simple_game(app, "Darts")
 
-    assert app.radio(key="selected_view").value == "scoreboard"
+    assert _view(app) == "scoreboard"
     assert [game.name for game in load_state().games] == ["Darts"]
 
 
@@ -982,10 +1005,11 @@ def test_higher_lower_rounds_are_named_after_their_file() -> None:
     assert "Round 1 of 1: Mountains" in [item.value for item in app.subheader]
 
 
-def test_higher_lower_rounds_are_named_after_the_value_header() -> None:
-    app = _start_higher_lower("Mountain;Height in m\n" + HL_WORDS)
+def test_higher_lower_header_gives_the_round_name_and_unit() -> None:
+    app = _start_higher_lower("Mountains;m\n" + HL_WORDS)
 
-    assert _hl_round(app).name == "Height in m"
+    assert _hl_round(app).name == "Mountains"
+    assert _hl_round(app).unit == "m"
     assert len(_hl_round(app).items) == 4
 
 

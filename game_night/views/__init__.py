@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from html import escape
 from typing import NamedTuple
 
 import streamlit as st
@@ -15,7 +16,6 @@ from game_night.views.cutting_game import render_add_cutting_game_result
 from game_night.views.drafts import (
     discard_finished_drafts,
     keep_drafts,
-    language_changed,
     mark_rendered,
 )
 from game_night.views.higher_lower_game import (
@@ -37,6 +37,7 @@ from game_night.views.teams import render_teams
 
 class Page(NamedTuple):
     label_key: str
+    icon: str
     render: Callable[[AppState], None]
 
 
@@ -44,25 +45,53 @@ PAGES = {
     # The scoreboard loads the state itself each time it refreshes.
     "scoreboard": Page(
         "nav.scoreboard",
+        ":material/leaderboard:",
         lambda state: render_live_scoreboard(),
     ),
-    "teams": Page("nav.teams", render_teams),
-    "simple_game": Page("nav.simple_game", render_add_simple_game_result),
+    "teams": Page("nav.teams", ":material/groups:", render_teams),
+    "history": Page(
+        "nav.menu.history",
+        ":material/history:",
+        render_game_history,
+    ),
+    "simple_game": Page(
+        "nav.menu.simple_game",
+        ":material/edit_note:",
+        render_add_simple_game_result,
+    ),
     "multi_round_game": Page(
-        "nav.multi_round_game",
+        "nav.menu.multi_round_game",
+        ":material/format_list_numbered:",
         render_add_multi_round_game_result,
     ),
-    "cutting_game": Page("nav.cutting_game", render_add_cutting_game_result),
+    "cutting_game": Page(
+        "nav.menu.cutting_game",
+        ":material/content_cut:",
+        render_add_cutting_game_result,
+    ),
     "higher_lower_game": Page(
-        "nav.higher_lower_game",
+        "nav.menu.higher_lower_game",
+        ":material/swap_vert:",
         render_add_higher_lower_game_result,
     ),
     "name_one_more_game": Page(
-        "nav.name_one_more_game",
+        "nav.menu.name_one_more_game",
+        ":material/timer:",
         render_add_name_one_more_game_result,
     ),
-    "history": Page("nav.history", render_game_history),
 }
+
+SECTIONS = {
+    "nav.section.overview": ("scoreboard", "teams", "history"),
+    "nav.section.results": ("simple_game", "multi_round_game"),
+    "nav.section.play": (
+        "cutting_game",
+        "higher_lower_game",
+        "name_one_more_game",
+    ),
+}
+
+DEFAULT_PAGE = "scoreboard"
 
 
 def run_app() -> None:
@@ -71,28 +100,41 @@ def run_app() -> None:
         layout="wide",
     )
     apply_styles()
-    _apply_pending_navigation()
+    _restore_locale()
+    st.logo(_logo(text("app.short_title")), size="large")
 
-    page = st.sidebar.radio(
-        text("nav.view"),
-        list(PAGES),
-        key="selected_view",
-        format_func=lambda page_id: text(PAGES[page_id].label_key),
+    state: AppState | None = None
+    pages = {
+        page_id: st.Page(
+            # Runs after the state below is loaded.
+            lambda page_id=page_id: PAGES[page_id].render(state),
+            title=text(page.label_key),
+            icon=page.icon,
+            # The URL stays the same in every language.
+            url_path=page_id,
+            default=page_id == DEFAULT_PAGE,
+        )
+        for page_id, page in PAGES.items()
+    }
+    current = st.navigation(
+        {
+            text(section_key): [pages[page_id] for page_id in page_ids]
+            for section_key, page_ids in SECTIONS.items()
+        },
+        expanded=True,
     )
-    st.sidebar.markdown(
-        '<div class="sidebar-language-anchor"></div>',
-        unsafe_allow_html=True,
+
+    target_view = st.session_state.pop("_target_view", None)
+
+    if target_view is not None and pages[target_view] is not current:
+        st.switch_page(pages[target_view])
+
+    page_id = next(
+        page_id for page_id, page in pages.items() if page is current
     )
-    st.sidebar.radio(
-        text("nav.language"),
-        LOCALES,
-        index=LOCALES.index(DEFAULT_LOCALE),
-        key="locale",
-        format_func=str.upper,
-        horizontal=True,
-    )
+    _render_language_switch()
     discard_finished_drafts()
-    keep_drafts(page)
+    keep_drafts(page_id)
 
     try:
         state = load_state()
@@ -100,17 +142,48 @@ def run_app() -> None:
         render_recovery()
         return
 
-    PAGES[page].render(state)
-    mark_rendered(page)
+    current.run()
+    mark_rendered(page_id)
 
 
-def _apply_pending_navigation() -> None:
-    target_view = st.session_state.pop("_target_view", None)
+def _restore_locale() -> None:
+    """Bring back the language after st.switch_page.
 
-    if target_view is None and language_changed():
-        # Some Streamlit versions treat a radio with translated labels as a
-        # new widget and would jump back to the first view.
-        target_view = st.session_state.get("selected_view")
+    A page switch from code deletes the values of all widgets, so the language
+    is also kept outside its widget. Restored first, because the navigation is
+    translated before the language switch is drawn.
+    """
+    st.session_state.setdefault(
+        "locale",
+        st.session_state.get("_kept_locale", DEFAULT_LOCALE),
+    )
 
-    if target_view is not None:
-        st.session_state.selected_view = target_view
+
+def _render_language_switch() -> None:
+    st.sidebar.markdown(
+        '<div class="sidebar-language-anchor"></div>',
+        unsafe_allow_html=True,
+    )
+    st.sidebar.segmented_control(
+        text("nav.language"),
+        LOCALES,
+        key="locale",
+        format_func=str.upper,
+        label_visibility="collapsed",
+        required=True,
+    )
+    st.session_state["_kept_locale"] = st.session_state["locale"]
+
+
+def _logo(title: str) -> str:
+    # Drawn as SVG, because st.logo only shows images. An image cannot use
+    # the fonts of the page, so this falls back to a system font.
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="240" height="40"
+viewBox="0 0 240 40">
+<rect x="2" y="6" width="28" height="28" rx="7" fill="#2563EB"/>
+<circle cx="10" cy="14" r="2.6" fill="#FFFFFF"/>
+<circle cx="16" cy="20" r="2.6" fill="#FFFFFF"/>
+<circle cx="22" cy="26" r="2.6" fill="#FFFFFF"/>
+<text x="40" y="28" fill="#0F172A" font-size="22" font-weight="700"
+font-family="'Source Sans Pro', 'Segoe UI', Helvetica, Arial, sans-serif">{escape(title)}</text>
+</svg>"""

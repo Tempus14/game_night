@@ -81,7 +81,7 @@ the app only shows the file name and the number of words.
 A word list has two columns, the word and its value, for example:
 
 ```text
-Mountain;Height
+Mountains;m
 Mount Everest;8849
 K2;8611
 ```
@@ -92,8 +92,9 @@ does with German settings), or save as tab-separated text. A header row is
 skipped. A value may use a
 point or a comma as decimal separator (`1234.5` or `1234,5`), but no thousands
 separators. Without a category name, the round is named after the header of
-the value column (`Height` above), or else after the file. The
-words are shuffled when the game starts.
+the word column (`Mountains` above), or else after the file. Without a unit,
+the header of the value column is used (`m` above). The words are shuffled
+when the game starts.
 
 The first word is shown with its value. Each team in turn guesses whether the
 next word has a higher or a lower value than the word before. Equal values count
