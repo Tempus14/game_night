@@ -540,16 +540,29 @@ def points_to_text(points: tuple[MapPoint, ...], header: tuple[str, str, str]) -
 # Answers
 
 
+# Letters that Unicode does not take apart into a letter and an accent.
+PLAIN_LETTERS = str.maketrans(
+    {
+        "ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l", "đ": "d",
+        "ð": "d", "þ": "th", "ı": "i", "ħ": "h",
+    }
+)
+SPELLED_LETTERS = str.maketrans(
+    {"ä": "ae", "ö": "oe", "ü": "ue", "ø": "oe", "å": "aa"}
+)
+
+
 def name_keys(name: str) -> set[str]:
     """Ways to write a name, so that case, accents, spaces and dashes do not
     matter. Umlauts may be written as `ae` or without dots."""
-    folded = name.casefold().replace("ß", "ss")
-    spelled = folded.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
+    # Some files store an umlaut as a letter and separate dots.
+    folded = unicodedata.normalize("NFC", name.casefold())
+    spelled = folded.translate(SPELLED_LETTERS)
     return {_letters_only(folded), _letters_only(spelled)}
 
 
 def _letters_only(value: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", value)
+    decomposed = unicodedata.normalize("NFKD", value.translate(PLAIN_LETTERS))
     return "".join(
         char for char in decomposed if char.isalnum() and not unicodedata.combining(char)
     )

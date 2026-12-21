@@ -246,6 +246,25 @@ def test_answers_match_however_they_are_written(answer) -> None:
     assert find_point(list(POINTS), answer).name == "Köln"
 
 
+@pytest.mark.parametrize(
+    ("name", "answer"),
+    [
+        ("Łódź", "Lodz"),
+        ("Tromsø", "Tromso"),
+        ("Tromsø", "Tromsoe"),
+        ("Đà Nẵng", "Da Nang"),
+        ("Ærøskøbing", "Aeroskobing"),
+        ("Þingvellir", "Thingvellir"),
+        ("Diyarbakır", "Diyarbakir"),
+        ("Gießen", "Giessen"),
+        ("Mu\u0308nchen", "Muenchen"),
+        ("München", "Mu\u0308nchen"),
+    ],
+)
+def test_special_letters_can_be_typed_without_them(name, answer) -> None:
+    assert find_point([MapPoint("1", name, 0, 0)], answer) is not None
+
+
 def test_an_unknown_or_empty_answer_matches_nothing() -> None:
     assert find_point(list(POINTS), "Bremen") is None
     assert find_point(list(POINTS), " - ") is None
