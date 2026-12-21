@@ -16,7 +16,8 @@ from game_night.sudden_death import (
     SuddenDeathGame,
     start_game,
 )
-from game_night.views.common import abandon_button, plain, text
+from game_night.views.abandoning import abandon_button
+from game_night.views.common import plain, text
 from game_night.views.inputs import game_columns, round_selection
 from game_night.views.scoreboard import render_compact_scoreboard
 from game_night.views.sudden_death_ui import (

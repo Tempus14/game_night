@@ -30,8 +30,8 @@ from game_night.scoring import (
     ranking_from_scores,
     sum_round_scores,
 )
+from game_night.views.abandoning import abandon_button
 from game_night.views.common import (
-    abandon_button,
     current_locale,
     plain,
     safe_hex_color,

@@ -40,8 +40,8 @@ from game_night.map_points import (
 )
 from game_night.models import AppState
 from game_night.sudden_death import SuddenDeathGame
+from game_night.views.abandoning import abandon_button
 from game_night.views.common import (
-    abandon_button,
     current_locale,
     plain,
     safe_hex_color,

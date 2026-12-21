@@ -1595,6 +1595,7 @@ def test_map_points_places_without_position_are_looked_up(monkeypatch) -> None:
 def _abandon(app: AppTest, game_key: str) -> AppTest:
     # AppTest cannot click in an open dialog, so this does what it does.
     app.session_state[game_key] = None
+    del app.session_state["_rendered_view"]
     return app.run()
 
 
@@ -1617,10 +1618,20 @@ def test_abandoning_a_game_asks_first(start, prefix, game_key) -> None:
     assert app.session_state[game_key] == game
 
 
+def test_inputs_are_sent_to_the_browser_after_abandoning() -> None:
+    app = _start_name_one_more(category="Rivers")
+    _abandon(app, "name_one_more_game")
+
+    # Otherwise the browser shows the default of the widget.
+    seconds = app.number_input(key="name_one_more_round_1_seconds")
+    assert seconds.proto.set_value
+    assert seconds.proto.value == seconds.value
+
+
 def _abandon_dialog_content(module_name: str) -> None:
     from importlib import import_module
 
-    from game_night.views.common import _abandon_dialog
+    from game_night.views.abandoning import _abandon_dialog
 
     module = import_module(f"game_night.views.{module_name}")
     _abandon_dialog(module._abandon)
@@ -1637,11 +1648,13 @@ def _abandon_dialog_content(module_name: str) -> None:
 def test_a_game_is_only_abandoned_when_confirmed(game_key, button, is_kept) -> None:
     app = AppTest.from_function(_abandon_dialog_content, args=(game_key,))
     app.session_state[game_key] = "running"
+    app.session_state["_rendered_view"] = (game_key, "en")
     app.run()
 
     _click(app, button)
 
     assert app.session_state[game_key] == ("running" if is_kept else None)
+    assert ("_rendered_view" in app.session_state) == is_kept
 
 
 def test_map_points_download_is_named_after_the_round() -> None:
