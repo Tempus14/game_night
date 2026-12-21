@@ -16,6 +16,7 @@ from game_night.sudden_death import (
     SuddenDeathGame,
     start_game,
 )
+from game_night.views.abandoning import abandon_button
 from game_night.views.common import plain, text
 from game_night.views.inputs import game_columns, round_selection
 from game_night.views.scoreboard import render_compact_scoreboard
@@ -228,8 +229,7 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
                 )
                 st.caption(text("nom.end_round_caption"))
 
-            st.button(text("nom.abandon"), on_click=_abandon)
-            st.caption(text("nom.abandon_caption"))
+            abandon_button("nom", _abandon)
 
     with scoreboard_column:
         render_compact_scoreboard(state)

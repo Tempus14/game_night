@@ -7,6 +7,7 @@ from game_night.map_points import (
     NAME_ANY,
     POINT_AND_NAME,
     WORLD_PIXELS,
+    MapPoint,
     MapRoundSpec,
     Miss,
     PointListError,
@@ -224,12 +225,57 @@ def test_point_list_with_positions_can_be_read_again() -> None:
     ]
 
 
+def test_a_tab_does_not_break_the_downloaded_list() -> None:
+    points = (MapPoint("1", "New\tYork", 40.7, -74.0),)
+    point_list = parse_point_list(points_to_text(points, ("Big\tcities", "Lat", "Lon")))
+
+    assert point_list.title == "Big cities"
+    assert [row.name for row in point_list.rows] == ["New York"]
+
+
+def test_point_list_keeps_its_category_and_special_names() -> None:
+    names = ["Foo; Bar", '"Quoted" place', "Washington, D.C."]
+    points = tuple(
+        MapPoint(str(number), name, number, number)
+        for number, name in enumerate(names, start=1)
+    )
+    text = points_to_text(points, ("Capitals; big", "Latitude", "Longitude"))
+    point_list = parse_point_list(text)
+
+    assert point_list.title == "Capitals; big"
+    assert [row.name for row in point_list.rows] == names
+
+
 # Answers
 
 
 @pytest.mark.parametrize("answer", ["köln", "Koeln", "KOLN", " Köln! "])
 def test_answers_match_however_they_are_written(answer) -> None:
     assert find_point(list(POINTS), answer).name == "Köln"
+
+
+@pytest.mark.parametrize(
+    ("name", "answer"),
+    [
+        ("Łódź", "Lodz"),
+        ("Tromsø", "Tromso"),
+        ("Tromsø", "Tromsoe"),
+        ("Đà Nẵng", "Da Nang"),
+        ("Ærøskøbing", "Aeroskobing"),
+        ("Þingvellir", "Thingvellir"),
+        ("Diyarbakır", "Diyarbakir"),
+        ("Gießen", "Giessen"),
+        ("Västerås", "Vasteras"),
+        ("Västerås", "Vaesteras"),
+        ("Västerås", "Vaesteraas"),
+        ("Håkøya", "Hakoeya"),
+        ("Nuku\u02bbalofa", "Nuku'alofa"),
+        ("Mu\u0308nchen", "Muenchen"),
+        ("München", "Mu\u0308nchen"),
+    ],
+)
+def test_special_letters_can_be_typed_without_them(name, answer) -> None:
+    assert find_point([MapPoint("1", name, 0, 0)], answer) is not None
 
 
 def test_an_unknown_or_empty_answer_matches_nothing() -> None:

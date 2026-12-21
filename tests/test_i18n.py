@@ -15,6 +15,12 @@ def test_locales_have_the_same_translation_keys() -> None:
         assert set(TRANSLATIONS[locale]) == expected_keys
 
 
+def test_escaped_values_are_not_shown_as_code() -> None:
+    # Markdown shows the backslashes of an escaped value inside backticks.
+    for translations in TRANSLATIONS.values():
+        assert not [key for key, text in translations.items() if "`{value}`" in text]
+
+
 def test_translation_falls_back_to_english_for_unknown_locale() -> None:
     assert t("fr", "nav.scoreboard") == "Scoreboard"
 

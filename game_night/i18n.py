@@ -302,7 +302,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "map.error_name": "The name is missing, or has no letters.",
         "map.error_number": (
-            "`{value}` is not a number. Use a dot or a comma as the decimal "
+            "\"{value}\" is not a number. Use a dot or a comma as the decimal "
             "separator, for example 52.52."
         ),
         "map.error_duplicate": "This place is already in line {line}.",
@@ -398,10 +398,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "{round} has no list of places and is not played."
         ),
         "map.error_lat_range": (
-            "`{value}` is not a latitude. It must be between -90 and 90."
+            "\"{value}\" is not a latitude. It must be between -90 and 90."
         ),
         "map.error_lon_range": (
-            "`{value}` is not a longitude. It must be between -180 and 180."
+            "\"{value}\" is not a longitude. It must be between -180 and 180."
         ),
         "map.lookup_offline": (
             "{file}: Some places have no position, and there is no internet "
@@ -479,6 +479,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "history.input_mode.points": "points",
         "dialog.close": "Close",
         "dialog.cancel": "Cancel",
+        "dialog.abandon_title": "Abandon this game?",
+        "dialog.abandon_warning": (
+            "The current game will be lost and cannot be restored. No result "
+            "will be saved. The points from earlier games are kept."
+        ),
+        "dialog.abandon_confirm": "Abandon game",
+        "dialog.abandon_cancel": "Keep playing",
         "dialog.delete_game_title": "Remove Game History Entry",
         "dialog.delete_missing": "This game entry no longer exists.",
         "dialog.delete_question": (
@@ -822,7 +829,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "nom.abandon": "Spiel abbrechen",
         "nom.abandon_caption": (
-            "Zurück zur Einrichtung. Es wird nichts gespeichert."
+            "Zurück zur Vorbereitung. Es wird nichts gespeichert."
         ),
         "nom.teams_changed": (
             "Die Teams wurden nach dem Start dieses Spiels geändert. "
@@ -908,8 +915,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "map.end_round": "Runde jetzt beenden",
         "map.abandon": "Spiel abbrechen",
         "map.abandon_caption": (
-            "Zurück zur Einrichtung. Die Listen bleiben, nichts wird "
-            "gespeichert."
+            "Zurück zur Vorbereitung. Die Listen bleiben erhalten, es wird "
+            "nichts gespeichert."
         ),
         "map.setup_caption": (
             "Die Karte zeigt nummerierte Punkte ohne Namen. Die Teams nennen "
@@ -1061,6 +1068,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "history.input_mode.points": "Punkte",
         "dialog.close": "Schließen",
         "dialog.cancel": "Abbrechen",
+        "dialog.abandon_title": "Spiel wirklich abbrechen?",
+        "dialog.abandon_warning": (
+            "Der Stand dieses Spiels geht verloren und lässt sich nicht "
+            "wiederherstellen. Es wird kein Ergebnis gespeichert. Die Punkte "
+            "aus früheren Spielen bleiben erhalten."
+        ),
+        "dialog.abandon_confirm": "Spiel abbrechen",
+        "dialog.abandon_cancel": "Weiterspielen",
         "dialog.delete_game_title": "Spielverlauf-Eintrag entfernen",
         "dialog.delete_missing": "Dieser Spieleintrag existiert nicht mehr.",
         "dialog.delete_question": (

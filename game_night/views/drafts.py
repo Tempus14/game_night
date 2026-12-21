@@ -60,6 +60,12 @@ def mark_rendered(page: str) -> None:
     st.session_state["_rendered_view"] = (page, current_locale())
 
 
+def show_drafts_again() -> None:
+    """Send the kept inputs to the browser on the next run. Needed when an open
+    view shows its inputs again, because they would look empty otherwise."""
+    st.session_state.pop("_rendered_view", None)
+
+
 def finish_drafts(*modes: str) -> None:
     """Clear the inputs of these games on the next run."""
     st.session_state["_finished_drafts"] = modes
