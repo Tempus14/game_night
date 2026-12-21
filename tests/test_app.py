@@ -1477,7 +1477,7 @@ def test_map_points_named_place_that_is_revealed_is_explained() -> None:
 
     _answer(app, "Koln")
 
-    assert "Koln is already revealed." in [item.value for item in app.warning]
+    assert app.error[0].value.startswith("Koln is already revealed")
     _click(app, "✗ Out")
     assert _map_round(app).active_team_ids() == ["a", "c"]
 
@@ -1530,7 +1530,7 @@ def test_map_points_named_place_close_to_a_revealed_point_is_revealed(
 
     _answer(app, "Cologne")
 
-    assert "Cologne is already revealed." in [item.value for item in app.warning]
+    assert app.error[0].value.startswith("Cologne is already revealed")
     assert _map_round(app).pending == ""
 
 

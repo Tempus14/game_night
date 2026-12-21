@@ -28,16 +28,14 @@ from game_night.map_points import (
     MapRoundSpec,
     Miss,
     PointListError,
-    meridian_shift,
     find_point,
-    map_lon,
+    layout,
     near_point,
     number_points,
     parse_point_list,
     points_to_text,
     search_bounds,
     start_game,
-    view_for,
 )
 from game_night.models import AppState
 from game_night.sudden_death import SuddenDeathGame
@@ -67,7 +65,7 @@ CHECK_KEY = "map_points_check"
 # Counts the changes of the game, for the key of the map.
 MAP_VERSION_KEY = "map_points_map_version"
 DEFAULT_TURN_SECONDS = 15
-MAP_HEIGHT = 400
+MAP_HEIGHT = 320
 # With fewer places per team, a round often ends before one team is left.
 FEW_POINTS_PER_TEAM = 3
 
@@ -567,24 +565,29 @@ def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
         return
 
     check = _check(step)
-    banner_column, timer_column = st.columns([0.6, 0.4], vertical_alignment="center")
+    banner = text(f"map.turn_{map_round.mode}", team=team_name(teams, team_id, "map"))
 
-    with banner_column, st.container(key="mp_turn"):
-        render_turn_banner(
-            teams,
-            team_id,
-            text(f"map.turn_{map_round.mode}", team=team_name(teams, team_id, "map")),
-        )
+    if not map_round.turn_seconds:
+        with st.container(key="mp_turn"):
+            render_turn_banner(teams, team_id, banner)
+    else:
+        banner_column, timer_column = st.columns([0.7, 0.3], vertical_alignment="center")
 
-    # The timer stops once the team has answered.
-    if map_round.turn_seconds and not map_round.shown and check is None:
-        with timer_column:
-            render_timer(
-                CLOCK_KEY,
-                (game.id, game.current, len(map_round.turns)),
-                map_round.turn_seconds,
-                text("map.time_up"),
-            )
+        with banner_column, st.container(key="mp_turn"):
+            render_turn_banner(teams, team_id, banner)
+
+        # The timer stops once the team has answered. Its place stays, so
+        # that nothing moves.
+        answered = map_round.shown or (check is not None and check["kind"] == "miss")
+
+        with timer_column, st.container(key="mp_timer"):
+            if not answered:
+                render_timer(
+                    CLOCK_KEY,
+                    (game.id, game.current, len(map_round.turns)),
+                    map_round.turn_seconds,
+                    text("map.time_up"),
+                )
 
     # The buttons stay in one place above the map, in both modes.
     with st.container(key="mp_actions"):
@@ -683,7 +686,7 @@ def _render_picked_point(map_round: MapRound, step: tuple, check: dict | None) -
         unsafe_allow_html=True,
     )
     if not map_round.shown:
-        st.caption(text("map.click_point"))
+        st.caption(text("map.picked_hint"))
     elif not (check and check["kind"] == "near"):
         st.caption(text("map.decide"))
 
@@ -750,7 +753,7 @@ def _render_name_answer(step: tuple, check: dict | None) -> None:
         place = plain(check["place"]["name"]) if check.get("place") else ""
 
         if check["kind"] == "revealed":
-            st.warning(text("map.check_revealed", answer=answer))
+            st.error(text("map.check_revealed", answer=answer))
         elif check["kind"] == "miss":
             same = check["place"]["name"].casefold() == check["answer"].casefold()
             key = "map.check_miss" if same else "map.check_miss_as"
@@ -824,8 +827,9 @@ def _render_map(
     revealed, or with `show_all`."""
     named = map_round.named_point_ids()
     missed = map_round.missed_point_ids()
+    misses = map_round.misses()
     # Across the 180th meridian, points are drawn next to each other.
-    shift = meridian_shift(map_round.points)
+    drawn = layout(map_round.points, misses, wrong_place)
     hidden = []
     picked = []
     shown = []
@@ -850,33 +854,25 @@ def _render_map(
                 {
                     "id": point.id,
                     "lat": point.lat,
-                    "lon": map_lon(point.lon, shift),
+                    "lon": drawn.point_lons[point.id],
                     "label": point.id,
                 }
             )
 
     for item in [*picked, *shown]:
-        item["lon"] = map_lon(item["lon"], shift)
+        item["lon"] = drawn.point_lons[item["id"]]
 
-    misses = [*map_round.misses(), *([wrong_place] if wrong_place else [])]
     wrong = [
-        {
-            "lat": miss.lat,
-            "lon": map_lon(miss.lon, shift),
-            "label": miss.name,
-            "cross": "✕",
-        }
-        for miss in misses
+        {"lat": miss.lat, "lon": lon, "label": miss.name, "cross": "✕"}
+        for miss, lon in zip(
+            [*misses, *([wrong_place] if wrong_place else [])],
+            drawn.miss_lons,
+        )
     ]
-    # Fitted to the points, so that a far-away wrong place does not make them
-    # small for the rest of the round. Only the place that was just named is
-    # shown wherever it is.
-    lat, lon, zoom = view_for(
-        [*map_round.points, *([wrong_place] if wrong_place else [])]
-    )
+    lat, lon, zoom = drawn.view
     clickable = on_click is not None
-    # Hidden points last, so that they are drawn on top of revealed ones close
-    # by and can still be clicked.
+    # Hidden points above revealed ones close by, so that they can still be
+    # clicked. Wrong places on top, so that they can be read.
     layers = [
         pdk.Layer(
             "ScatterplotLayer",
@@ -891,17 +887,6 @@ def _render_map(
             radius_min_pixels=14,
         ),
         _text_layer("shown_names", shown, "label_color", size=19, offset=-26),
-        # A cross, so that a wrong place never looks like a point, whatever
-        # the colors of the teams.
-        _text_layer(
-            "wrong_crosses",
-            wrong,
-            WRONG_PLACE_COLOR,
-            size=28,
-            offset=0,
-            text_field="cross",
-        ),
-        _text_layer("wrong_names", wrong, WRONG_PLACE_COLOR, size=17, offset=-24),
         # The picked point: larger, with a thick dark ring, so that it never
         # looks like a team color. It can be picked again until it is shown.
         pdk.Layer(
@@ -947,6 +932,17 @@ def _render_map(
             highlight_color=[37, 99, 235, 255],
         ),
         _text_layer("hidden_numbers", hidden, WHITE, size=16, offset=0, outline=False),
+        # A cross, so that a wrong place never looks like a point, whatever
+        # the colors of the teams.
+        _text_layer(
+            "wrong_crosses",
+            wrong,
+            WRONG_PLACE_COLOR,
+            size=28,
+            offset=0,
+            text_field="cross",
+        ),
+        _text_layer("wrong_names", wrong, WRONG_PLACE_COLOR, size=17, offset=-24),
     ]
     deck = pdk.Deck(
         layers=layers,
@@ -979,6 +975,7 @@ def _label(
     line_color=WHITE,
 ) -> dict:
     return {
+        "id": point.id,
         "lat": point.lat,
         "lon": point.lon,
         "label": label,
@@ -1107,11 +1104,9 @@ def _map_clicked(step: tuple, key: str) -> None:
         return
 
     point_id = str(picked[0].get("id", ""))
-
-    if game.current_round.mode == POINT_AND_NAME:
-        _change_round(step, lambda map_round: map_round.with_pending(point_id))
-    else:
-        _change_round(step, lambda map_round: map_round.with_named_point(point_id))
+    # In both modes: the name is only shown with "Reveal name", so that a
+    # misclick does not give away a name.
+    _change_round(step, lambda map_round: map_round.with_pending(point_id))
 
 
 def _reveal(step: tuple) -> None:

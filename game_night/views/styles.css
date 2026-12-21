@@ -571,11 +571,16 @@ h1 {
 
 /* The buttons of a turn, in the same place in every step. */
 .st-key-mp_actions {
-    min-height: 8.5rem;
+    min-height: 19.5rem;
+}
+
+.st-key-mp_timer {
+    min-height: 3.6rem;
 }
 
 .map-last {
     color: var(--text-color);
+    margin-top: 0.4rem;
     font-size: 1.15rem;
     font-weight: 700;
     min-height: 1.8rem;

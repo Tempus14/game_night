@@ -14,6 +14,7 @@ from game_night.map_points import (
     number_points,
     parse_point_list,
     points_to_text,
+    layout,
     search_bounds,
     start_game,
     view_for,
@@ -169,6 +170,36 @@ def test_view_keeps_points_across_the_180th_meridian_together() -> None:
     assert -180 <= lon <= 180 and (lon > 170 or lon < -170)
     assert zoom > 3
     assert search_bounds(islands) is None
+
+
+@pytest.mark.parametrize(
+    ("places", "wrong"),
+    [
+        (
+            [("Tokyo", 35.7, 139.7), ("Honolulu", 21.3, -157.9), ("Guam", 13.4, 144.8)],
+            Miss("London", 51.5, -0.1),
+        ),
+        ([("Suva", -18.1, 178.4), ("Apia", -13.8, -171.8)], Miss("Berlin", 52.5, 13.4)),
+        ([("Tokyo", 35.7, 139.7), ("Osaka", 34.7, 135.5)], Miss("San Francisco", 37.8, -122.4)),
+    ],
+)
+def test_layout_keeps_points_and_wrong_place_in_view(places, wrong) -> None:
+    points = number_points(places)
+
+    drawn = layout(points, [], wrong)
+    lat, lon, zoom = drawn.view
+    # Half the width of the world shown at this zoom, with some room.
+    half = 180 / 2 ** (zoom - 1)
+
+    assert -180 <= lon <= 180
+    for value in [*drawn.point_lons.values(), *drawn.miss_lons]:
+        assert abs(value - lon) <= half
+
+
+def test_layout_without_wrong_place_fits_the_points() -> None:
+    drawn = layout(POINTS, [Miss("Sydney", -33.9, 151.2)], None)
+
+    assert drawn.view == view_for(POINTS)
 
 
 def test_point_list_with_positions_can_be_read_again() -> None:

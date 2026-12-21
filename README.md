@@ -155,13 +155,13 @@ Each round has one of two modes:
   a hidden point, for example `Cologne` for `Köln`, that point is revealed
   and the host decides with **Right** or **Wrong**, as in the other mode.
   Otherwise it is drawn as a red cross where it really is, and the host puts
-  the team out with **Out**. The host can also click the point of a right
-  answer.
+  the team out with **Out**. The host can also click the point that was
+  named, reveal its name and decide.
 
 The round ends when one team is left, when all points are revealed, or when
 the host ends it. Team order, timer, taking back the last step and points work as
-in Name One More. Once a name is revealed, it cannot be taken back: the host
-decides first.
+in Name One More. While a revealed name waits for **Right** or **Wrong**, it
+cannot be taken back. Taking back a decided answer hides its point again.
 
 Each round uses a list of places, loaded from a file. After loading, the app
 only shows the file name and the number of places. A line has the name,

@@ -632,8 +632,58 @@ def bounds(points) -> tuple[float, float, float, float]:
 def view_for(points) -> tuple[float, float, float]:
     """Latitude, longitude and zoom that show all points, with some room."""
     south, west, north, east = bounds(points)
+    return fit_view([south, north], [west, east])
+
+
+def nearest_copy(lon: float, center: float) -> float:
+    """The longitude, moved by whole turns of 360, that is closest to the
+    centre: a wrong place is drawn next to the points, not a world away."""
+    return lon + 360 * round((center - lon) / 360)
+
+
+@dataclass(frozen=True)
+class Layout:
+    """Where to draw the points and wrong places, and the view on them. All
+    longitudes fit to the view, also across the 180th meridian."""
+
+    point_lons: dict[str, float]
+    miss_lons: list[float]
+    view: tuple[float, float, float]
+
+
+def layout(points, misses: list[Miss], wrong_place: Miss | None) -> Layout:
+    """The view fits the points, and the wrong place that was just named, if
+    any. Earlier wrong places are drawn, but do not move the view. Every
+    wrong place is drawn on the side of the world next to the points."""
+    shift = meridian_shift(points)
+    point_lons = {point.id: map_lon(point.lon, shift) for point in points}
+    middle = (min(point_lons.values()) + max(point_lons.values())) / 2
+    all_misses = [*misses, *([wrong_place] if wrong_place else [])]
+    miss_lons = [nearest_copy(miss.lon, middle) for miss in all_misses]
+    lats = [point.lat for point in points]
+    lons = list(point_lons.values())
+
+    if wrong_place is not None:
+        lats.append(wrong_place.lat)
+        lons.append(miss_lons[-1])
+
+    lat, lon, zoom = fit_view(lats, lons)
+    # The map keeps its centre between -180 and 180: everything drawn moves
+    # with it.
+    turn = -360 if lon > 180 else 360 if lon < -180 else 0
+    return Layout(
+        {point_id: value + turn for point_id, value in point_lons.items()},
+        [value + turn for value in miss_lons],
+        (lat, lon + turn, zoom),
+    )
+
+
+def fit_view(lats: list[float], lons: list[float]) -> tuple[float, float, float]:
+    """Latitude, longitude and zoom that show these positions, as drawn. The
+    longitude may lie beyond 180; the caller keeps the centre in range."""
+    south, north = min(lats), max(lats)
+    west, east = min(lons), max(lons)
     lat = (south + north) / 2
-    # Between -180 and 180, see `meridian_shift`.
     lon = (west + east) / 2
     # Web maps stretch the north-south direction away from the equator.
     stretch = 1 / max(math.cos(math.radians(lat)), 0.2)
