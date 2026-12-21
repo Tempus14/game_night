@@ -70,6 +70,7 @@ Each view has its own module in `game_night/views/`. To add a game with the mode
 - Support the cutting game.
 - Play Higher / Lower live in the app, with one word list per round.
 - Play Name One More live in the app, a sudden-death game with a turn timer.
+- Play Name the Map Point live in the app, on a map without names.
 - Switch the user interface between English and German.
 
 ## Higher / Lower
@@ -134,3 +135,58 @@ Higher / Lower.
 
 The rules are in `game_night/sudden_death.py`, so that other sudden-death games
 can use them.
+
+## Name the Map Point
+
+In German the game is called "Kartenpunkte benennen". The map shows numbered
+points without their names, and the teams in turn name them. A wrong answer or
+no answer in time puts the team out. The last team still in wins the round.
+Each round has one of two modes:
+
+- **Point and name**: the team picks a point and names it. The host clicks
+  the point on the map, its name is revealed, and the host clicks **Right**
+  or **Wrong**. After a wrong answer the point stays revealed, so nobody can
+  name it any more.
+- **Name any place**: the team names any place that is still hidden. The host
+  types it in. Case, accents and umlauts written as `ae` do not matter. If
+  the place is on the map, its point is revealed. If not, it is looked up
+  online and drawn as a red cross where it really is, and the team is out.
+  If it lies close to a hidden point, for example `Cologne` for `Köln`, the
+  app asks whether that point is meant. The host can also click the point.
+
+The round ends when one team is left, when all points are revealed, or when
+the host ends it. Team order, timer, taking back a click and points work as in
+Name One More.
+
+Each round uses a list of places, loaded from a file. After loading, the app
+only shows the file name and the number of places. A line has the name,
+latitude and longitude, or only the name:
+
+```text
+Cities;Latitude;Longitude
+Hamburg;53.55;9.99
+Köln;50,94;6,96
+München
+```
+
+The columns are separated by semicolons or tabs, as in Higher / Lower. A header
+row is only recognized in a file with positions. Places without a position are
+looked up online when the file is loaded. The setup then offers the list with
+all positions as a download, so that nothing needs to be looked up next time.
+**Show the map with all names** lets the host check the places before the
+game; do not turn it on while the screen is shared.
+
+The points are numbered from north to south. A name only reaches the browser
+once it is revealed.
+
+### Internet connection
+
+The map background comes from [CARTO](https://carto.com/basemaps), and places
+are looked up with [Nominatim](https://nominatim.org/) of OpenStreetMap. Both
+need an internet connection, and only this game uses them. Places that are
+typed in are sent to OpenStreetMap. Without a connection the game shows a
+warning and still works: the points are drawn without a map, and the host
+decides with the buttons. Places without a position cannot be loaded then.
+The rules are in `game_night/map_points.py` and the online services in
+`game_night/geo.py`.
+

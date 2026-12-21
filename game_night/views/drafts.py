@@ -17,6 +17,7 @@ GAME_MODES = (
     "cutting",
     "higher_lower",
     "name_one_more",
+    "map_points",
 )
 
 

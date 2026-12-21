@@ -7,29 +7,27 @@ screen is meant to be mirrored to the audience.
 
 from __future__ import annotations
 
-import json
-from html import escape
-from time import time
-
 import streamlit as st
 
-from game_night.models import AppState, GameResult
-from game_night.scoring import (
-    award_points,
-    build_scoreboard,
-    ranking_from_scores,
-    sum_round_scores,
-)
+from game_night.models import AppState
 from game_night.sudden_death import (
     EliminationRound,
     RoundSpec,
     SuddenDeathGame,
     start_game,
 )
-from game_night.views.common import plain, safe_hex_color, text
+from game_night.views.common import plain, text
 from game_night.views.inputs import game_columns, round_selection
-from game_night.views.saving import save_game_result
 from game_night.views.scoreboard import render_compact_scoreboard
+from game_night.views.sudden_death_ui import (
+    last_place_first,
+    render_round_ranking,
+    render_team_status,
+    render_timer,
+    render_turn_banner,
+    save_sudden_death_game,
+    team_name,
+)
 
 
 # Like every input of this game, the running game starts with
@@ -96,7 +94,7 @@ def _render_setup(state: AppState) -> None:
             type="primary",
             disabled=bool(errors),
             on_click=_start,
-            args=(_team_order(state),),
+            args=(last_place_first(state),),
         )
 
     with scoreboard_column:
@@ -144,16 +142,6 @@ def _round_errors(round_count: int) -> list[str]:
             )
 
     return errors
-
-
-def _team_order(state: AppState) -> list[str]:
-    """The last-placed team goes first. Going first is an advantage, because
-    there are more answers left."""
-    rows = sorted(
-        build_scoreboard(state),
-        key=lambda row: (row.total_points, row.team_name.lower()),
-    )
-    return [row.team_id for row in rows]
 
 
 def _start(team_order: list[str]) -> None:
@@ -207,7 +195,7 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
             heading += f": {plain(elimination_round.name)}"
 
         st.subheader(heading)
-        _render_team_status(elimination_round, teams)
+        render_team_status(elimination_round, teams, "nom")
         step = _step(game)
 
         if elimination_round.current_team_id() is None:
@@ -247,34 +235,6 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
         render_compact_scoreboard(state)
 
 
-def _render_team_status(elimination_round: EliminationRound, teams: dict) -> None:
-    active = elimination_round.active_team_ids()
-    current = elimination_round.current_team_id()
-    chips = []
-
-    for team_id in elimination_round.team_order:
-        team = teams.get(team_id)
-        name = escape(_team_name(teams, team_id))
-        color = safe_hex_color(team.color if team else "")
-        classes = ["hl-team"]
-
-        if team_id not in active:
-            classes.append("hl-team-out")
-        if team_id == current:
-            classes.append("hl-team-current")
-
-        chips.append(
-            f'<span class="{" ".join(classes)}" '
-            f'style="--team-color: {color};">'
-            f'<span class="compact-color-dot"></span>{name}</span>'
-        )
-
-    st.markdown(
-        f'<div class="hl-teams">{"".join(chips)}</div>',
-        unsafe_allow_html=True,
-    )
-
-
 def _render_round_start(
     game: SuddenDeathGame,
     teams: dict,
@@ -293,7 +253,9 @@ def _render_round_start(
     st.caption(
         text(
             "nom.first_team",
-            team=plain(_team_name(teams, elimination_round.team_order[0])),
+            team=plain(
+                team_name(teams, elimination_round.team_order[0], "nom")
+            ),
         )
     )
     st.button(
@@ -311,16 +273,19 @@ def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
     if team_id is None:
         return
 
-    team = teams.get(team_id)
-    color = safe_hex_color(team.color if team else "")
-    st.markdown(
-        f'<div class="nom-turn" style="--team-color: {color};">'
-        f"{escape(text('nom.turn', team=_team_name(teams, team_id)))}</div>",
-        unsafe_allow_html=True,
+    render_turn_banner(
+        teams,
+        team_id,
+        text("nom.turn", team=team_name(teams, team_id, "nom")),
     )
 
     if elimination_round.turn_seconds:
-        _render_timer(game)
+        render_timer(
+            CLOCK_KEY,
+            (game.id, game.current, len(elimination_round.turns)),
+            elimination_round.turn_seconds,
+            text("nom.time_up"),
+        )
 
     if elimination_round.letters:
         _render_letters(elimination_round, step)
@@ -372,90 +337,17 @@ def _render_letters(elimination_round: EliminationRound, step: tuple) -> None:
         st.info(text("nom.no_letters_left"))
 
 
-def _render_timer(game: SuddenDeathGame) -> None:
-    """A countdown that runs in the browser. Nothing happens when the time is
-    up: the host decides."""
-    elimination_round = game.current_round
-    turn = (game.id, game.current, len(elimination_round.turns))
-    clock = st.session_state.get(CLOCK_KEY)
-
-    # The timer starts again for every turn, but not when the view is shown
-    # again during a turn.
-    if not isinstance(clock, dict) or tuple(clock.get("turn", ())) != turn:
-        clock = {"turn": turn, "since": time()}
-        st.session_state[CLOCK_KEY] = clock
-
-    total = elimination_round.turn_seconds
-    remaining = max(total - (time() - clock["since"]), 0)
-    timer_id = f"nom-timer-{game.id}-{game.current}-{len(elimination_round.turns)}"
-    settings = json.dumps(
-        {
-            "id": timer_id,
-            "total": total,
-            "remaining": round(remaining, 2),
-            "timeUp": text("nom.time_up"),
-        }
-    )
-    st.html(
-        f"""
-        <div class="nom-timer" id="{timer_id}">
-            <div class="nom-timer-bar"><div class="nom-timer-fill"></div></div>
-            <div class="nom-timer-value">{int(-(-remaining // 1))}</div>
-        </div>
-        <script>
-        (() => {{
-            const settings = {settings};
-            const timer = document.getElementById(settings.id);
-            if (!timer) return;
-            const fill = timer.querySelector(".nom-timer-fill");
-            const value = timer.querySelector(".nom-timer-value");
-            const end = performance.now() + settings.remaining * 1000;
-            let interval = null;
-            const tick = () => {{
-                if (!timer.isConnected) {{
-                    clearInterval(interval);
-                    return;
-                }}
-                const left = Math.max(0, (end - performance.now()) / 1000);
-                fill.style.width = (100 * left / settings.total) + "%";
-                timer.classList.toggle("nom-timer-low", left <= 3);
-                if (left <= 0) {{
-                    value.textContent = settings.timeUp;
-                    timer.classList.add("nom-timer-done");
-                    clearInterval(interval);
-                    return;
-                }}
-                value.textContent = Math.ceil(left);
-            }};
-            tick();
-            interval = setInterval(tick, 100);
-        }})();
-        </script>
-        """,
-        unsafe_allow_javascript=True,
-    )
-
-
 def _render_round_result(
     state: AppState,
     game: SuddenDeathGame,
     teams: dict,
 ) -> None:
-    elimination_round = game.current_round
-
-    if len(elimination_round.active_team_ids()) > 1:
-        st.info(text("nom.ended_early"))
-    else:
-        winner = elimination_round.active_team_ids()[0]
-        st.success(text("nom.winner", team=plain(_team_name(teams, winner))))
-
-    st.markdown(f"**{text('nom.round_result')}**")
-
-    for team_id, rank in sorted(
-        elimination_round.ranking().items(),
-        key=lambda item: (item[1], _team_name(teams, item[0]).lower()),
-    ):
-        st.write(f"#{rank} - {plain(_team_name(teams, team_id))}")
+    render_round_ranking(
+        game.current_round,
+        teams,
+        "nom",
+        text("nom.ended_early"),
+    )
 
     if not game.has_next_round():
         if st.button(text("game.end_and_save"), type="primary"):
@@ -538,54 +430,16 @@ def _abandon() -> None:
 
 
 def _save(state: AppState, game: SuddenDeathGame) -> None:
-    # The teams may have changed since the game started. Removed teams are
-    # left out, and added teams, which did not play, are ranked last.
-    team_ids = [team.id for team in state.teams]
-    players = [team_id for team_id in team_ids if team_id in game.team_ids]
-    rounds = game.finished_rounds()
-    round_points = [
-        award_points(
-            elimination_round.ranking(),
-            len(elimination_round.team_order),
-        )
-        for _, elimination_round in rounds
-    ]
-    game_points = sum_round_scores(round_points, players)
-    ranking = ranking_from_scores(game_points)
-
-    for team_id in team_ids:
-        if team_id not in ranking:
-            ranking[team_id] = len(players) + 1
-            game_points[team_id] = 0
-
-    result = GameResult.create(
-        name=game.name or text("nom.default_name"),
+    save_sudden_death_game(
+        state,
+        game,
         mode="name_one_more",
-        input_mode="points",
-        point_direction="score",
-        ranking=ranking,
-        game_points=game_points,
-        rounds=round_points,
-        details={
-            "team_order": game.order_mode,
-            "name_one_more_rounds": [
-                {
-                    **elimination_round.to_dict(),
-                    "name": _round_name(game, index),
-                }
-                for index, elimination_round in rounds
-            ],
-        },
-        awarded_points=award_points(ranking, len(team_ids)),
+        default_name=text("nom.default_name"),
+        details_key="name_one_more_rounds",
+        round_name=lambda index: _round_name(game, index),
     )
-    save_game_result(state, result)
 
 
 def _round_name(game: SuddenDeathGame, index: int) -> str:
     return game.rounds[index].name or text("game.round_label", number=index + 1)
-
-
-def _team_name(teams: dict, team_id: str) -> str:
-    team = teams.get(team_id)
-    return team.name if team else text("nom.removed_team")
 

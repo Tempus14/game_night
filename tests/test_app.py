@@ -5,7 +5,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
-from game_night import storage
+from game_night import geo, storage
 from game_night.models import AppState, GameResult, Team
 from game_night.storage import BACKUP_DIR, STATE_PATH, load_state, save_state
 from game_night.views import saving
@@ -88,6 +88,12 @@ def _enter_cut(app: AppTest, team_id: str, part_a: float, part_b: float) -> None
             "name_one_more_game",
             "name_one_more_name",
             "name_one_more_round_2_seconds",
+            25,
+        ),
+        (
+            "map_points_game",
+            "map_points_name",
+            "map_points_round_2_seconds",
             25,
         ),
     ],
@@ -806,6 +812,7 @@ def test_every_view_handles_markdown_in_names() -> None:
         "multi_round_game",
         "cutting_game",
         "name_one_more_game",
+        "map_points_game",
         "teams",
         "history",
     ):
@@ -1325,3 +1332,218 @@ def test_name_one_more_running_round_escapes_names() -> None:
     html = "".join(item.value for item in app.markdown)
     assert "&lt;b&gt;A&lt;/b&gt;" in html
     assert "<b>A</b>" not in html
+
+
+# Name the Map Point
+
+
+MAP_PLACES = (
+    "Cities;Latitude;Longitude\n"
+    "Hamburg;53.55;9.99\n"
+    "Berlin;52.52;13.40\n"
+    "Köln;50.94;6.96\n"
+)
+
+
+def _load_places(app: AppTest, number: int, places: str = MAP_PLACES) -> AppTest:
+    # AppTest cannot upload files. This is what the upload stores.
+    app.session_state[f"map_points_round_{number}_file"] = {
+        "name": "Germany.csv",
+        "text": places,
+    }
+    return app.run()
+
+
+def _start_map_points(mode: str = "point", places: str = MAP_PLACES) -> AppTest:
+    app = _open("map_points_game")
+    app.number_input(key="map_points_round_count").set_value(1).run()
+    _load_places(app, 1, places)
+    app.radio(key="map_points_round_1_mode").set_value(mode).run()
+    _click(app, "Start game")
+    return _click(app, "Start round")
+
+
+def _map_round(app: AppTest):
+    return app.session_state["map_points_game"].current_round
+
+
+def _pick(app: AppTest, name: str) -> AppTest:
+    """Click a point on the map. AppTest cannot click on a map, so this does
+    what the click does."""
+    game = app.session_state["map_points_game"]
+    point = next(point for point in game.current_round.points if point.name == name)
+    app.session_state["map_points_game"] = game.with_current_round(
+        game.current_round.with_pending(point.id)
+    )
+    return app.run()
+
+
+def _answer(app: AppTest, answer: str) -> AppTest:
+    app.text_input(key="mp_answer").set_value(answer)
+    return _click(app, "Check")
+
+
+def _online(monkeypatch, places: dict[str, tuple[str, float, float]]) -> None:
+    """Pretend to be online, with these places to be found."""
+    import json
+    import urllib.parse
+
+    def fetch(url: str, *, timeout: float) -> bytes:
+        if url == geo.BASEMAP_STYLE:
+            return b"{}"
+
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["q"][0]
+
+        if query not in places:
+            return b"[]"
+
+        name, lat, lon = places[query]
+        return json.dumps([{"name": name, "lat": lat, "lon": lon}]).encode()
+
+    monkeypatch.setattr(geo, "_fetch", fetch)
+    geo.forget_checks()
+
+
+def test_map_points_is_played_and_saved() -> None:
+    app = _start_map_points()
+    assert _map_round(app).team_order == ("a", "b", "c")
+    assert "Round 1 of 1: Cities" in [item.value for item in app.subheader]
+
+    _pick(app, "Berlin")
+    assert "Berlin" in "".join(item.value for item in app.markdown)
+    _click(app, "✓ Right")
+    _click(app, "✗ Out (no answer)")
+    _click(app, "✗ Out (no answer)")
+
+    assert "Alpha wins this round!" in [item.value for item in app.success]
+    _click(app, "End Game and Save Result")
+
+    game = load_state().games[0]
+    assert game.mode == "map_points"
+    assert game.name == "Name the Map Point"
+    assert game.ranking == {"a": 1, "c": 2, "b": 3}
+    saved_round = game.details["map_points_rounds"][0]
+    assert saved_round["name"] == "Cities"
+    assert saved_round["turns"][0] == {"team_id": "a", "valid": True, "point": "2"}
+    assert "map_points_game" not in app.session_state
+
+
+def test_map_points_hidden_names_are_not_shown() -> None:
+    app = _start_map_points()
+
+    page = "".join(item.value for item in app.markdown)
+    assert "Berlin" not in page and "Hamburg" not in page
+
+
+def test_map_points_wrong_name_puts_the_team_out() -> None:
+    app = _start_map_points()
+    _pick(app, "Köln")
+    _click(app, "✗ Wrong, out")
+
+    assert _map_round(app).active_team_ids() == ["b", "c"]
+    assert _map_round(app).missed_point_ids() == {"3"}
+
+
+def test_map_points_picked_point_can_be_taken_back() -> None:
+    app = _start_map_points()
+    _pick(app, "Köln")
+
+    _click(app, "Take back last click")
+
+    assert _map_round(app).pending == ""
+    assert _map_round(app).current_team_id() == "a"
+
+
+def test_map_points_named_place_is_revealed() -> None:
+    app = _start_map_points("name")
+
+    _answer(app, "koeln")
+
+    assert _map_round(app).named_point_ids() == {"3": "a"}
+    assert _map_round(app).current_team_id() == "b"
+
+
+def test_map_points_named_place_that_is_revealed_is_explained() -> None:
+    app = _start_map_points("name")
+    _answer(app, "Köln")
+
+    _answer(app, "Koln")
+
+    assert "Koln is already revealed." in [item.value for item in app.warning]
+    _click(app, "✗ Out")
+    assert _map_round(app).active_team_ids() == ["a", "c"]
+
+
+def test_map_points_wrong_place_is_drawn(monkeypatch) -> None:
+    _online(monkeypatch, {"Paris": ("Paris", 48.86, 2.35)})
+    app = _start_map_points("name")
+
+    _answer(app, "Paris")
+
+    assert app.error[0].value.startswith("Paris is not on the map.")
+    _click(app, "✗ Out")
+    assert _map_round(app).active_team_ids() == ["b", "c"]
+    assert [miss.name for miss in _map_round(app).misses()] == ["Paris"]
+
+
+def test_map_points_place_close_to_a_point_can_count(monkeypatch) -> None:
+    _online(monkeypatch, {"Cologne": ("Köln", 50.94, 6.958)})
+    app = _start_map_points("name")
+
+    _answer(app, "Cologne")
+
+    assert "close to point 3" in app.info[0].value
+    _click(app, "✓ Yes, point 3 counts")
+    assert _map_round(app).named_point_ids() == {"3": "a"}
+
+
+def test_map_points_works_offline() -> None:
+    app = _start_map_points("name")
+
+    assert any("No internet connection" in item.value for item in app.warning)
+
+    _answer(app, "Paris")
+
+    assert any("cannot be looked up" in item.value for item in app.warning)
+    _click(app, "✗ Out")
+    assert _map_round(app).misses() == []
+    assert _map_round(app).active_team_ids() == ["b", "c"]
+
+
+def test_map_points_offline_warning_stays_in_its_view() -> None:
+    app = _start_map_points()
+    _switch(app, "scoreboard")
+
+    assert not app.warning
+
+
+def test_map_points_places_without_position_need_a_connection() -> None:
+    app = _open("map_points_game")
+    _load_places(app, 1, "Hamburg;53.55;9.99\nBerlin\nRom\n")
+
+    assert any("Lines 2, 3 have no position" in error for error in _errors(app))
+    assert next(b for b in app.button if b.label == "Start game").disabled
+
+
+def test_map_points_places_without_position_are_looked_up(monkeypatch) -> None:
+    _online(monkeypatch, {"Berlin": ("Berlin", 52.52, 13.40)})
+    app = _open("map_points_game")
+    _load_places(app, 1, "Hamburg;53.55;9.99\nBerlin\nAtlantis\n")
+
+    assert any("lines 3 were not found" in error for error in _errors(app))
+
+    _load_places(app, 1, "Hamburg;53.55;9.99\nBerlin\n")
+
+    assert not _errors(app)
+    assert r"Germany\.csv: 2 places loaded." in [item.value for item in app.success]
+
+
+def test_map_points_lines_that_cannot_be_read_are_explained() -> None:
+    app = _open("map_points_game")
+    _load_places(app, 1, "Hamburg;53.55;9.99\nBerlin;52.52\n")
+
+    # Without a header, the round is named after the file.
+    assert _errors(app) == [
+        r"Germany: Germany\.csv, line 2: Found 2 columns. Write the name, "
+        "latitude and longitude, or only the name."
+    ]

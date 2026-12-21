@@ -478,6 +478,67 @@ h1 {
     font-weight: 800;
 }
 
+/* Name the Map Point */
+
+.map-reveal {
+    align-items: center;
+    background: var(--secondary-background-color);
+    border: 2px solid #eab308;
+    border-radius: var(--base-radius, 0.5rem);
+    color: var(--text-color);
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+    padding: 0.8rem 1.2rem;
+}
+
+.map-reveal-number {
+    background: #eab308;
+    border-radius: 999px;
+    color: #0f172a;
+    font-size: 1.4rem;
+    font-weight: 800;
+    min-width: 2.6rem;
+    padding: 0.2rem 0.6rem;
+    text-align: center;
+}
+
+.map-reveal-name {
+    font-size: 2.4rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+/* Big buttons, as in Name One More. */
+.st-key-mp_right button,
+.st-key-mp_wrong button,
+.st-key-mp_out button,
+.st-key-mp_accept_near button {
+    min-height: 4rem;
+}
+
+.st-key-mp_right button p,
+.st-key-mp_wrong button p,
+.st-key-mp_out button p,
+.st-key-mp_accept_near button p {
+    font-size: 1.4rem;
+    font-weight: 800;
+}
+
+.st-key-mp_wrong button,
+.st-key-mp_out button {
+    background: var(--red-color, #dc2626);
+    border-color: var(--red-color, #dc2626);
+    color: #fff;
+}
+
+.st-key-mp_map_frame {
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-radius: var(--base-radius, 0.5rem);
+    overflow: hidden;
+}
+
 /*
  * The layout depends on the available width, not on the window width: the
  * sidebar and the columns can leave little room even in a wide window.

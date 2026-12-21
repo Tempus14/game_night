@@ -166,6 +166,8 @@ class RoundSpec:
 class SuddenDeathGame:
     name: str
     team_ids: tuple[str, ...]
+    # Elimination rounds, or rounds of a game built on them, such as
+    # `map_points.MapRound`.
     rounds: tuple[EliminationRound, ...]
     current: int = 0
     order_mode: str = "leaderboard"
