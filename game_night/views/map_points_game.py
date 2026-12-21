@@ -236,7 +236,7 @@ def _round_inputs(
             if _has_rows_without_position(point_file):
                 st.download_button(
                     text("map.download"),
-                    points_to_text(entry.points, _file_header()),
+                    points_to_text(entry.points, _file_header(entry.name)),
                     file_name=_completed_file_name(point_file["name"]),
                     mime="text/csv",
                     key=f"mp_download_{number}",
@@ -319,8 +319,13 @@ def _has_rows_without_position(point_file: dict[str, str]) -> bool:
     return not all(row.has_position for row in rows)
 
 
-def _file_header() -> tuple[str, str, str]:
-    return (text("map.column_name"), text("map.column_lat"), text("map.column_lon"))
+def _file_header(category: str) -> tuple[str, str, str]:
+    """The category comes first, so that it is found again in the file."""
+    return (
+        category or text("map.column_name"),
+        text("map.column_lat"),
+        text("map.column_lon"),
+    )
 
 
 def _completed_file_name(name: str) -> str:

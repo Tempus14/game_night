@@ -18,6 +18,7 @@ the host ends it.
 from __future__ import annotations
 
 import csv
+import io
 import math
 import random
 import re
@@ -525,10 +526,15 @@ def number_points(places: list[tuple[str, float, float]]) -> tuple[MapPoint, ...
 
 def points_to_text(points: tuple[MapPoint, ...], header: tuple[str, str, str]) -> str:
     """A point list with positions, so that nothing has to be looked up the
-    next time."""
-    lines = [";".join(header)]
-    lines.extend(f"{point.name};{point.lat:.5f};{point.lon:.5f}" for point in points)
-    return "\n".join(lines) + "\n"
+    next time. The first header is the category of the round."""
+    output = io.StringIO()
+    # Quotes names that contain a semicolon.
+    writer = csv.writer(output, delimiter=";", lineterminator="\n")
+    writer.writerow(header)
+    writer.writerows(
+        (point.name, f"{point.lat:.5f}", f"{point.lon:.5f}") for point in points
+    )
+    return output.getvalue()
 
 
 # Answers

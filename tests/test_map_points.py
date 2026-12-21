@@ -7,6 +7,7 @@ from game_night.map_points import (
     NAME_ANY,
     POINT_AND_NAME,
     WORLD_PIXELS,
+    MapPoint,
     MapRoundSpec,
     Miss,
     PointListError,
@@ -222,6 +223,19 @@ def test_point_list_with_positions_can_be_read_again() -> None:
     assert [(row.name, row.lat, row.lon) for row in rows] == [
         (point.name, point.lat, point.lon) for point in POINTS
     ]
+
+
+def test_point_list_keeps_its_category_and_special_names() -> None:
+    names = ["Foo; Bar", '"Quoted" place', "Washington, D.C."]
+    points = tuple(
+        MapPoint(str(number), name, number, number)
+        for number, name in enumerate(names, start=1)
+    )
+    text = points_to_text(points, ("Capitals; big", "Latitude", "Longitude"))
+    point_list = parse_point_list(text)
+
+    assert point_list.title == "Capitals; big"
+    assert [row.name for row in point_list.rows] == names
 
 
 # Answers

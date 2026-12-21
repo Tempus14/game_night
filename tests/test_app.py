@@ -8,7 +8,7 @@ from streamlit.util import calc_hash
 from game_night import geo, storage
 from game_night.models import AppState, GameResult, Team
 from game_night.storage import BACKUP_DIR, STATE_PATH, load_state, save_state
-from game_night.views import saving
+from game_night.views import map_points_game, saving
 
 
 APP_PATH = Path(__file__).parent.parent / "app.py"
@@ -1589,6 +1589,11 @@ def test_map_points_places_without_position_are_looked_up(monkeypatch) -> None:
 
     assert not _errors(app)
     assert r"Germany\.csv: 2 places loaded." in [item.value for item in app.success]
+
+
+def test_map_points_download_is_named_after_the_round() -> None:
+    assert map_points_game._file_header("Capitals")[0] == "Capitals"
+    assert map_points_game._file_header("")[0] == "Name"
 
 
 def test_map_points_lines_that_cannot_be_read_are_explained() -> None:
