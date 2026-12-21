@@ -31,7 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class DamagedGameError(Exception):
-    """The file cannot be used. It has been put aside."""
+    """The file cannot be used."""
 
 
 @dataclass(frozen=True)
@@ -72,8 +72,6 @@ def _read(mode: str) -> SavedGame | None:
                 saved_at=datetime.fromisoformat(data["saved_at"]),
             )
         except (KeyError, SnapshotError, TypeError, ValueError) as error:
-            _LOGGER.warning("Could not use %s", path, exc_info=True)
-            _put_aside(path)
             raise DamagedGameError(mode) from error
 
 
@@ -87,6 +85,14 @@ def save_running_game(mode: str, game: RunningGame, window: str) -> None:
     }
 
     with _LOCK:
+        try:
+            _read(mode)
+        except DamagedGameError:
+            # Only here, not when reading: the window that plays the game must
+            # still find out that its file has to be written again.
+            _LOGGER.warning("Replacing a damaged file", exc_info=True)
+            _put_aside(_path(mode))
+
         write_json(data, _path(mode))
 
 

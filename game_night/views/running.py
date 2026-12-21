@@ -99,11 +99,16 @@ def _start_unless_interrupted(mode: str, start: Callable[[], None]) -> None:
     # Another window may have started a game since this page was drawn. It is
     # then shown instead, and the next click asks.
     try:
+        saved = load_running_game(mode)
         state = load_state()
     except StateFileError:
         return
+    except OSError:
+        _LOGGER.warning("Could not look for a running game", exc_info=True)
+        st.error(text("running.unreadable"))
+        return
 
-    if _interrupted_game(state, mode) is None:
+    if saved is None or is_already_saved(state, saved.game.id):
         start()
 
 
@@ -167,13 +172,17 @@ def forget_saved_result(game: GameResult) -> None:
 def is_continued_elsewhere(game: GameResult) -> bool:
     """Whether another window has taken over the game, so that this result may
     be outdated."""
-    if game.mode not in RUNNING_MODES:
+    game_id = game.details.get("game_id")
+
+    # Only a window that has saved the game can have lost it. Otherwise the
+    # file still names the window from before a reload.
+    if not game_id or st.session_state.get(SAVES_KEY, {}).get(game.mode) != game_id:
         return False
 
     saved = _load(game.mode)
     return (
         saved is not None
-        and saved.game.id == game.details.get("game_id")
+        and saved.game.id == game_id
         and saved.window != _window_id()
     )
 

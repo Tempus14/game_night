@@ -70,17 +70,20 @@ def test_only_the_same_game_is_deleted() -> None:
 
 
 @pytest.mark.parametrize("content", ["", "{", "[]", "{}", '{"version": 99}'])
-def test_a_damaged_file_is_put_aside(content) -> None:
+def test_a_damaged_file_is_put_aside_by_the_next_game(content) -> None:
+    game = _game()
     RUNNING_DIR.mkdir(parents=True)
     (RUNNING_DIR / f"{MODE}.json").write_text(content, encoding="utf-8")
 
     assert load_running_game(MODE) is None
-    assert [path.read_text(encoding="utf-8") for path in RUNNING_DIR.iterdir()] == [
-        content
-    ]
+    save_running_game(MODE, game, "one")
+
+    assert load_running_game(MODE).game == game
+    damaged = list(RUNNING_DIR.glob("damaged_*.json"))
+    assert [path.read_text(encoding="utf-8") for path in damaged] == [content]
 
 
-def test_a_damaged_time_is_put_aside() -> None:
+def test_a_damaged_time_is_refused() -> None:
     save_running_game(MODE, _game(), "one")
     path = RUNNING_DIR / f"{MODE}.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -93,6 +96,8 @@ def test_a_file_that_was_damaged_during_the_game_is_written_again() -> None:
     game = _game()
     save_running_game(MODE, game, "one")
     (RUNNING_DIR / f"{MODE}.json").write_text("{", encoding="utf-8")
+    # Another window looks at the file first.
+    assert load_running_game(MODE) is None
 
     assert update_running_game(MODE, game, "one")
     assert load_running_game(MODE).game == game

@@ -6,11 +6,11 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
-from game_night import geo, running_games, storage
+from game_night import geo, running_games, storage, views
 from game_night.models import AppState, GameResult, Team
 from game_night.running_games import load_running_game, save_running_game
 from game_night.storage import BACKUP_DIR, STATE_PATH, load_state, save_state
-from game_night.views import map_points_game, saving
+from game_night.views import map_points_game, running, saving
 
 
 APP_PATH = Path(__file__).parent.parent / "app.py"
@@ -1859,3 +1859,44 @@ def test_the_menu_marks_an_interrupted_game(monkeypatch) -> None:
     titles.clear()
     _abandon(app, "name_one_more_game")
     assert "Name One More (running)" not in titles
+
+
+def _fail(*args, **kwargs) -> None:
+    raise PermissionError
+
+
+def test_a_result_is_saved_although_the_progress_never_was(monkeypatch) -> None:
+    _start_name_one_more()
+    app = _open("name_one_more_game")
+    monkeypatch.setattr(running_games, "write_json", _fail)
+    _click(app, "Continue")
+
+    _play_nom(app, "xx")
+    _click(app, "End Game and Save Result")
+
+    assert len(load_state().games) == 1
+
+
+def test_no_game_is_started_while_the_saved_one_cannot_be_read(monkeypatch) -> None:
+    game = _start_name_one_more().session_state["name_one_more_game"]
+    monkeypatch.setattr(running, "load_running_game", _fail)
+    app = _open("name_one_more_game")
+
+    _click(app, "Start game")
+
+    assert any("cannot check" in error for error in _errors(app))
+    assert "name_one_more_game" not in app.session_state
+    assert load_running_game("name_one_more").game == game
+
+
+def test_the_progress_is_saved_although_the_evening_cannot_be_read(
+    monkeypatch,
+) -> None:
+    app = _start_name_one_more()
+    monkeypatch.setattr(views, "load_state", _fail)
+
+    # Not with `_click`: the error is expected here.
+    next(item for item in app.button if item.label == "✓ Valid").click().run()
+
+    assert app.exception
+    assert len(load_running_game("name_one_more").game.current_round.turns) == 1

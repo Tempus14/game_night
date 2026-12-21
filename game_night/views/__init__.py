@@ -114,12 +114,15 @@ def run_app() -> None:
     st.logo(_logo(text("app.short_title")), size="large")
 
     state: AppState | None = None
+    read_error: OSError | None = None
 
     try:
         state = load_state()
     except StateFileError:
         # Explained below, once the navigation is drawn.
         pass
+    except OSError as error:
+        read_error = error
 
     interrupted = interrupted_pages(state) if state else set()
     pages = {
@@ -161,6 +164,10 @@ def run_app() -> None:
     discard_finished_drafts()
     keep_drafts(page_id)
     keep_running_games()
+
+    if read_error is not None:
+        # Raised only now, so that the running games are saved before.
+        raise read_error
 
     if state is None:
         render_recovery()
