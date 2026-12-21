@@ -143,16 +143,18 @@ points without their names, and the teams in turn name them. A wrong answer or
 no answer in time puts the team out. The last team still in wins the round.
 Each round has one of two modes:
 
-- **Point and name**: the team picks a point and names it. The host clicks
-  the point on the map, its name is revealed, and the host clicks **Right**
-  or **Wrong**. After a wrong answer the point stays revealed, so nobody can
+- **Pick and name**: the team picks a point and names it. The host clicks
+  the point on the map, then **Reveal name**, and then **Right** or
+  **Wrong**. Until the name is revealed, a misclick can be fixed by clicking
+  another point. After a wrong answer the point stays revealed, so nobody can
   name it any more.
 - **Name any place**: the team names any place that is still hidden. The host
   types it in. Case, accents and umlauts written as `ae` do not matter. If
   the place is on the map, its point is revealed. If not, it is looked up
   online and drawn as a red cross where it really is, and the team is out.
-  If it lies close to a hidden point, for example `Cologne` for `Köln`, the
-  app asks whether that point is meant. The host can also click the point.
+  If it lies close to a hidden point, for example `Cologne` for `Köln`, that
+  point is revealed and the host decides with **Right** or **Wrong**, as in
+  the other mode. The host can also click the point of a right answer.
 
 The round ends when one team is left, when all points are revealed, or when
 the host ends it. Team order, timer, taking back a click and points work as in
@@ -169,8 +171,11 @@ Köln;50,94;6,96
 München
 ```
 
-The columns are separated by semicolons or tabs, as in Higher / Lower. A header
-row is only recognized in a file with positions. Places without a position are
+The columns are separated by semicolons or tabs, as in Higher / Lower. A file
+with commas only is read too, if its positions use decimal points, as English
+spreadsheets save them. A first line like `Cities;Latitude;Longitude`, or a
+single word like `Capitals` in a file of names, is a header: it becomes the
+category of the round. Places without a position are
 looked up online when the file is loaded. The setup then offers the list with
 all positions as a download, so that nothing needs to be looked up next time.
 **Show the map with all names** lets the host check the places before the
@@ -187,6 +192,8 @@ need an internet connection, and only this game uses them. Places that are
 typed in are sent to OpenStreetMap. Without a connection the game shows a
 warning and still works: the points are drawn without a map, and the host
 decides with the buttons. Places without a position cannot be loaded then.
+After a failed connection the app does not try again for 30 seconds, so that
+nothing waits for it.
 The rules are in `game_night/map_points.py` and the online services in
 `game_night/geo.py`.
 

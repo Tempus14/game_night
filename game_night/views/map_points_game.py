@@ -62,26 +62,32 @@ GAME_KEY = "map_points_game"
 CLOCK_KEY = "map_points_turn_clock"
 # The result of checking a named place, in the mode "name any place".
 CHECK_KEY = "map_points_check"
+# Counts the changes of the game, for the key of the map.
+MAP_VERSION_KEY = "map_points_map_version"
 DEFAULT_TURN_SECONDS = 15
-MAP_HEIGHT = 520
+MAP_HEIGHT = 470
+# With fewer places per team, a round often ends before one team is left.
+FEW_POINTS_PER_TEAM = 3
 
 # Colors of the map, as RGB.
 HIDDEN_COLOR = [30, 41, 59]
-PENDING_COLOR = [234, 179, 8]
 MISSED_COLOR = [148, 163, 184]
+MISSED_LABEL_COLOR = [71, 85, 105]
 WRONG_PLACE_COLOR = [220, 38, 38]
 LABEL_COLOR = [15, 23, 42]
 WHITE = [255, 255, 255]
 
 
 def render_add_map_points_game_result(state: AppState) -> None:
-    st.title(text("nav.map_points_game"))
+    game = st.session_state.get(GAME_KEY)
+
+    # Without the title while playing, so that the map fits on the screen.
+    if not isinstance(game, SuddenDeathGame):
+        st.title(text("nav.map_points_game"))
 
     if len(state.teams) < 2:
         st.info(text("game.need_two_teams"))
         return
-
-    game = st.session_state.get(GAME_KEY)
 
     if isinstance(game, SuddenDeathGame):
         _render_game(state, game)
@@ -115,10 +121,17 @@ def _render_setup(state: AppState) -> None:
             "map_points",
         )
 
-        for number in range(1, round_count + 1):
-            _round_inputs(number, expanded=number == active_round)
-
+        # Once per run: entries may look places up online.
         entries = [_entered_round(number) for number in range(1, round_count + 1)]
+
+        for number, entry in enumerate(entries, start=1):
+            _round_inputs(
+                number,
+                entry,
+                team_count=len(state.teams),
+                expanded=number == active_round,
+            )
+
         errors = [entry for entry in entries if isinstance(entry, str)]
 
         for error in errors:
@@ -126,6 +139,15 @@ def _render_setup(state: AppState) -> None:
 
         if not any(isinstance(entry, MapRoundSpec) for entry in entries):
             st.info(text("map.no_rounds"))
+        else:
+            for number, entry in enumerate(entries, start=1):
+                if entry is None:
+                    st.info(
+                        text(
+                            "map.round_skipped",
+                            round=text("game.round_label", number=number),
+                        )
+                    )
 
         st.button(
             text("map.start"),
@@ -139,7 +161,13 @@ def _render_setup(state: AppState) -> None:
         render_compact_scoreboard(state)
 
 
-def _round_inputs(number: int, *, expanded: bool) -> None:
+def _round_inputs(
+    number: int,
+    entry: MapRoundSpec | str | None,
+    *,
+    team_count: int,
+    expanded: bool,
+) -> None:
     prefix = f"map_points_round_{number}"
     point_file = _point_file(number)
     # Set before the widgets are shown, instead of a default value: Streamlit
@@ -182,8 +210,6 @@ def _round_inputs(number: int, *, expanded: bool) -> None:
             st.caption(text("map.file_caption"))
             return
 
-        entry = _entered_round(number)
-
         # Only the number of places is shown: the screen may be shared.
         if isinstance(entry, MapRoundSpec):
             st.success(
@@ -193,6 +219,9 @@ def _round_inputs(number: int, *, expanded: bool) -> None:
                     count=len(entry.points),
                 )
             )
+
+            if len(entry.points) < FEW_POINTS_PER_TEAM * team_count:
+                st.caption(text("map.few_points", teams=team_count))
 
             if _has_rows_without_position(point_file):
                 st.download_button(
@@ -212,7 +241,7 @@ def _round_inputs(number: int, *, expanded: bool) -> None:
                 _render_map(
                     _preview_round(entry),
                     {},
-                    key=f"mp_preview_map_{number}",
+                    key=f"mp_preview_{number}_map",
                     show_all=True,
                 )
 
@@ -523,7 +552,7 @@ def _render_round_start(map_round: MapRound, teams: dict, step: tuple) -> None:
         on_click=_start_round,
         args=(step,),
     )
-    _render_map(map_round, teams, key=f"mp_map_{'_'.join(map(str, step))}")
+    _render_map(map_round, teams, key=_map_key())
 
 
 def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
@@ -533,30 +562,44 @@ def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
     if team_id is None:
         return
 
-    render_turn_banner(
-        teams,
-        team_id,
-        text(f"map.turn_{map_round.mode}", team=team_name(teams, team_id, "map")),
-    )
+    check = _check(step)
+    banner_column, timer_column = st.columns([0.6, 0.4], vertical_alignment="center")
 
-    if map_round.turn_seconds and not map_round.pending:
-        render_timer(
-            CLOCK_KEY,
-            (game.id, game.current, len(map_round.turns)),
-            map_round.turn_seconds,
-            text("map.time_up"),
+    with banner_column, st.container(key="mp_turn"):
+        render_turn_banner(
+            teams,
+            team_id,
+            text(f"map.turn_{map_round.mode}", team=team_name(teams, team_id, "map")),
         )
 
-    if map_round.mode == POINT_AND_NAME:
-        _render_point_turn(map_round, step)
-    else:
-        _render_name_turn(map_round, step)
+    # The timer stops once the team has answered.
+    if map_round.turn_seconds and not map_round.pending and check is None:
+        with timer_column:
+            render_timer(
+                CLOCK_KEY,
+                (game.id, game.current, len(map_round.turns)),
+                map_round.turn_seconds,
+                text("map.time_up"),
+            )
 
+    # The buttons stay in one place above the map, in both modes.
+    with st.container(key="mp_actions"):
+        _render_last_answer(map_round, teams)
+
+        if map_round.pending:
+            _render_picked_point(map_round, step, check)
+        elif map_round.mode == NAME_ANY:
+            _render_name_answer(step, check)
+        else:
+            st.caption(text("map.click_point"))
+            _out_button(step)
+
+    key = _map_key()
     _render_map(
         map_round,
         teams,
-        key=f"mp_map_{game.id}_{'_'.join(map(str, step))}",
-        on_click=None if map_round.pending else partial(_map_clicked, step),
+        key=key,
+        on_click=None if map_round.shown else partial(_map_clicked, step, key),
         wrong_place=_checked_place(step),
     )
     st.caption(
@@ -567,26 +610,65 @@ def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
         )
     )
 
-    # Below the map, which is what the host uses most in this mode.
-    if map_round.mode == POINT_AND_NAME and not map_round.pending:
-        _out_button(step, text("map.out"))
+
+def _render_last_answer(map_round: MapRound, teams: dict) -> None:
+    """What the last turn revealed, so that a right answer is seen too."""
+    if not map_round.reveals or map_round.reveals[-1].turn != len(map_round.turns) - 1:
+        return
+
+    reveal = map_round.reveals[-1]
+    turn = map_round.turns[reveal.turn]
+    point = map_round.point(reveal.point_id)
+    name = point.name if point else reveal.miss.name if reveal.miss else ""
+    team = teams.get(turn.team_id)
+    color = safe_hex_color(team.color if team else "")
+    message = text(
+        "map.last_right" if turn.valid else "map.last_wrong",
+        name=name,
+        team=team_name(teams, turn.team_id, "map"),
+    )
+    st.markdown(
+        f'<div class="map-last" style="--team-color: {color};">'
+        f"{escape(message)}</div>",
+        unsafe_allow_html=True,
+    )
 
 
-def _render_point_turn(map_round: MapRound, step: tuple) -> None:
+def _render_picked_point(map_round: MapRound, step: tuple, check: dict | None) -> None:
     point = map_round.point(map_round.pending)
 
     if point is None:
-        st.caption(text("map.click_point"))
         return
 
+    label = point.name if map_round.shown else text("map.picked", point=point.id)
     st.markdown(
         '<div class="map-reveal">'
         f'<span class="map-reveal-number">{escape(point.id)}</span>'
-        f'<span class="map-reveal-name">{escape(point.name)}</span></div>',
+        f'<span class="map-reveal-name">{escape(label)}</span></div>',
         unsafe_allow_html=True,
     )
-    st.caption(text("map.decide"))
+    if not map_round.shown:
+        st.caption(text("map.click_point"))
+    elif check and check["kind"] == "near":
+        st.caption(_near_message(check))
+    else:
+        st.caption(text("map.decide"))
+
     columns = st.columns(2)
+
+    if not map_round.shown:
+        columns[0].button(
+            text("map.reveal"),
+            key="mp_reveal",
+            type="primary",
+            width="stretch",
+            on_click=_reveal,
+            args=(step,),
+        )
+        with columns[1]:
+            _out_button(step)
+        return
+
     columns[0].button(
         text("map.right"),
         key="mp_right",
@@ -604,7 +686,15 @@ def _render_point_turn(map_round: MapRound, step: tuple) -> None:
     )
 
 
-def _render_name_turn(map_round: MapRound, step: tuple) -> None:
+def _near_message(check: dict) -> str:
+    answer = plain(check["answer"])
+    place = plain(check["place"]["name"])
+    same = check["place"]["name"].casefold() == check["answer"].casefold()
+    key = "map.check_near" if same else "map.check_near_as"
+    return text(key, answer=answer, place=place, point=check["point"])
+
+
+def _render_name_answer(step: tuple, check: dict | None) -> None:
     with st.form(key="mp_answer_form", clear_on_submit=True, border=False):
         columns = st.columns([0.7, 0.3], vertical_alignment="bottom")
         columns[0].text_input(
@@ -620,45 +710,31 @@ def _render_name_turn(map_round: MapRound, step: tuple) -> None:
             args=(step,),
         )
 
-    check = _check(step)
-
     if check is None:
         st.caption(text("map.click_named_point"))
-        _out_button(step, text("map.out"))
-        return
-
-    answer = plain(check["answer"])
-    place = plain(check["place"]["name"]) if check.get("place") else ""
-
-    if check["kind"] == "revealed":
-        st.warning(text("map.check_revealed", answer=answer))
-    elif check["kind"] == "near":
-        same = check["place"]["name"].casefold() == check["answer"].casefold()
-        key = "map.check_near" if same else "map.check_near_as"
-        st.info(text(key, answer=answer, place=place, point=check["point"]))
-        st.button(
-            text("map.accept_near", point=check["point"]),
-            key="mp_accept_near",
-            type="primary",
-            width="stretch",
-            on_click=_accept_near,
-            args=(step, check["point"]),
-        )
-    elif check["kind"] == "miss":
-        same = check["place"]["name"].casefold() == check["answer"].casefold()
-        key = "map.check_miss" if same else "map.check_miss_as"
-        st.error(text(key, answer=answer, place=place))
-    elif check["kind"] == "not_found":
-        st.warning(text("map.check_not_found", answer=answer))
     else:
-        st.warning(text("map.check_offline", answer=answer))
+        answer = plain(check["answer"])
+        place = plain(check["place"]["name"]) if check.get("place") else ""
 
-    _out_button(step, text("map.out_wrong"))
+        if check["kind"] == "revealed":
+            st.warning(text("map.check_revealed", answer=answer))
+        elif check["kind"] == "miss":
+            same = check["place"]["name"].casefold() == check["answer"].casefold()
+            key = "map.check_miss" if same else "map.check_miss_as"
+            st.error(text(key, answer=answer, place=place))
+        elif check["kind"] == "not_found":
+            st.warning(text("map.check_not_found", answer=answer))
+        elif check["kind"] == geo.REFUSED:
+            st.warning(text("map.check_refused", answer=answer))
+        else:
+            st.warning(text("map.check_offline", answer=answer))
+
+    _out_button(step)
 
 
-def _out_button(step: tuple, label: str) -> None:
+def _out_button(step: tuple) -> None:
     st.button(
-        label,
+        text("map.out"),
         key="mp_out",
         width="stretch",
         on_click=_eliminate,
@@ -678,29 +754,24 @@ def _render_round_result(
         else text("map.all_revealed")
     )
     render_round_ranking(map_round, teams, "map", ended_early)
+
+    # The next step first. Saving ends the game, so it comes last unless this
+    # was the last round.
+    if game.has_next_round():
+        st.button(
+            text("map.next_round"),
+            type="primary",
+            on_click=_next_round,
+            args=(game.current,),
+        )
+    elif st.button(text("game.end_and_save"), type="primary", key="mp_save_last"):
+        _save(state, game)
+
     st.caption(text("map.solution"))
-    _render_map(
-        map_round,
-        teams,
-        key=f"mp_map_{game.id}_{game.current}_result",
-        show_all=True,
-    )
-
-    if not game.has_next_round():
-        if st.button(text("game.end_and_save"), type="primary"):
-            _save(state, game)
-        return
-
-    columns = st.columns(2)
-    columns[0].button(
-        text("map.next_round"),
-        type="primary",
-        on_click=_next_round,
-        args=(game.current,),
-    )
+    _render_map(map_round, teams, key=f"mp_map_{game.id}_{game.current}_result", show_all=True)
 
     # Rounds that have not been played are not saved.
-    if columns[1].button(text("game.end_and_save")):
+    if game.has_next_round() and st.button(text("game.end_and_save")):
         _save(state, game)
 
 
@@ -717,27 +788,25 @@ def _render_map(
     wrong_place: Miss | None = None,
 ) -> None:
     """Draw the points. A name is only sent to the browser once it is
-    revealed, or with `show_all`.
-
-    The key changes with every step, so that the map starts without a
-    selection, and a point can be clicked again after a click was taken back.
-    """
+    revealed, or with `show_all`."""
     named = map_round.named_point_ids()
     missed = map_round.missed_point_ids()
     hidden = []
+    picked = []
     shown = []
 
     for point in map_round.points:
         if point.id == map_round.pending:
-            shown.append(_label(point, PENDING_COLOR, point.name, LABEL_COLOR))
+            label = point.name if map_round.shown else point.id
+            picked.append(_label(point, WHITE, label, LABEL_COLOR))
         elif point.id in named:
             team = teams.get(named[point.id])
             color = _rgb(safe_hex_color(team.color if team else ""))
-            shown.append(_label(point, color, point.name, LABEL_COLOR))
+            shown.append(_label(point, color, point.name, LABEL_COLOR, WHITE))
         elif point.id in missed:
-            shown.append(_label(point, MISSED_COLOR, point.name, MISSED_COLOR))
+            shown.append(_label(point, MISSED_COLOR, point.name, MISSED_LABEL_COLOR, WHITE))
         elif show_all:
-            shown.append(_label(point, HIDDEN_COLOR, point.name, MISSED_COLOR))
+            shown.append(_label(point, WHITE, point.name, LABEL_COLOR, HIDDEN_COLOR))
         else:
             hidden.append(
                 {"id": point.id, "lat": point.lat, "lon": point.lon, "label": point.id}
@@ -748,8 +817,13 @@ def _render_map(
         {"lat": miss.lat, "lon": miss.lon, "label": miss.name, "cross": "✕"}
         for miss in misses
     ]
-    # Wrong places are shown too, even if they are far away.
-    lat, lon, zoom = view_for([*map_round.points, *misses])
+    # Fitted to the points, so that a far-away wrong place does not make them
+    # small for the rest of the round. Only the place that was just named is
+    # shown wherever it is.
+    lat, lon, zoom = view_for(
+        [*map_round.points, *([wrong_place] if wrong_place else [])]
+    )
+    clickable = on_click is not None
     layers = [
         pdk.Layer(
             "ScatterplotLayer",
@@ -761,46 +835,77 @@ def _render_map(
             stroked=True,
             line_width_min_pixels=2,
             get_radius=1,
-            radius_min_pixels=13,
-            pickable=on_click is not None,
-            auto_highlight=on_click is not None,
+            radius_min_pixels=16,
+            pickable=clickable,
+            auto_highlight=clickable,
             highlight_color=[37, 99, 235, 255],
         ),
-        _text_layer("hidden_numbers", hidden, WHITE, size=13, offset=0, outline=False),
+        _text_layer("hidden_numbers", hidden, WHITE, size=16, offset=0, outline=False),
         pdk.Layer(
             "ScatterplotLayer",
             shown,
             id="shown",
             get_position=["lon", "lat"],
             get_fill_color="color",
-            get_line_color=WHITE,
+            get_line_color="line_color",
             stroked=True,
-            line_width_min_pixels=2,
+            line_width_min_pixels=3,
             get_radius=1,
-            radius_min_pixels=9,
+            radius_min_pixels=14,
         ),
-        _text_layer("shown_names", shown, "label_color", size=17, offset=-20),
+        _text_layer("shown_names", shown, "label_color", size=19, offset=-26),
+        # The picked point: larger, with a thick dark ring, so that it never
+        # looks like a team color. It can be picked again until it is shown.
+        pdk.Layer(
+            "ScatterplotLayer",
+            [{**item, "id": map_round.pending} for item in picked],
+            id="hidden_picked",
+            get_position=["lon", "lat"],
+            get_fill_color=WHITE,
+            get_line_color=LABEL_COLOR,
+            stroked=True,
+            line_width_min_pixels=5,
+            get_radius=1,
+            radius_min_pixels=20,
+            pickable=clickable,
+        ),
+        _text_layer(
+            "picked_number",
+            [{**item, "number": map_round.pending} for item in picked],
+            LABEL_COLOR,
+            size=17,
+            offset=0,
+            outline=False,
+            text_field="number",
+        ),
+        *(
+            [_text_layer("picked_name", picked, LABEL_COLOR, size=22, offset=-34)]
+            if map_round.shown
+            else []
+        ),
         # A cross, so that a wrong place never looks like a point, whatever
         # the colors of the teams.
         _text_layer(
             "wrong_crosses",
             wrong,
             WRONG_PLACE_COLOR,
-            size=26,
+            size=28,
             offset=0,
             text_field="cross",
         ),
-        _text_layer("wrong_names", wrong, WRONG_PLACE_COLOR, size=15, offset=-22),
+        _text_layer("wrong_names", wrong, WRONG_PLACE_COLOR, size=17, offset=-24),
     ]
     deck = pdk.Deck(
         layers=layers,
         initial_view_state=pdk.ViewState(latitude=lat, longitude=lon, zoom=zoom),
+        # Scrolling over the map scrolls the page. Zoom with the buttons.
+        views=[pdk.View(type="MapView", controller={"scrollZoom": False})],
         map_style=geo.BASEMAP_STYLE,
         map_provider="carto",
         tooltip=False,
     )
 
-    with st.container(key="mp_map_frame"):
+    with st.container(key=f"mp_frame_{key}"):
         if on_click is None:
             st.pydeck_chart(deck, height=MAP_HEIGHT, key=key)
         else:
@@ -813,13 +918,20 @@ def _render_map(
             )
 
 
-def _label(point: MapPoint, color: list[int], label: str, label_color) -> dict:
+def _label(
+    point: MapPoint,
+    color: list[int],
+    label: str,
+    label_color,
+    line_color=WHITE,
+) -> dict:
     return {
         "lat": point.lat,
         "lon": point.lon,
         "label": label,
         "color": color,
         "label_color": label_color,
+        "line_color": line_color,
     }
 
 
@@ -877,17 +989,31 @@ def _step(game: SuddenDeathGame) -> tuple:
         len(map_round.turns),
         map_round.ended,
         map_round.pending,
+        map_round.shown,
     )
 
 
-def _change_round(step: tuple, change) -> None:
+def _map_key() -> str:
+    # A new map after every change, so that it starts without a selection and
+    # a point can be clicked again, also after a click was taken back.
+    return f"mp_map_{st.session_state.get(MAP_VERSION_KEY, 0)}"
+
+
+def _change_round(step: tuple, change) -> bool:
     game = st.session_state.get(GAME_KEY)
 
     if not isinstance(game, SuddenDeathGame) or _step(game) != step:
-        return
+        return False
 
-    st.session_state[GAME_KEY] = game.with_current_round(change(game.current_round))
+    changed = change(game.current_round)
+
+    if changed is game.current_round:
+        return False
+
+    st.session_state[GAME_KEY] = game.with_current_round(changed)
     st.session_state[CHECK_KEY] = None
+    st.session_state[MAP_VERSION_KEY] = st.session_state.get(MAP_VERSION_KEY, 0) + 1
+    return True
 
 
 def _check(step: tuple) -> dict | None:
@@ -903,7 +1029,7 @@ def _checked_place(step: tuple) -> Miss | None:
     """The wrong place that was looked up in this turn, if any."""
     check = _check(step)
 
-    if not check or not check.get("place") or check["kind"] not in ("miss", "near"):
+    if not check or not check.get("place") or check["kind"] != "miss":
         return None
 
     place = check["place"]
@@ -914,25 +1040,29 @@ def _start_round(step: tuple) -> None:
     _change_round(step, MapRound.with_start)
 
 
-def _map_clicked(step: tuple) -> None:
+def _map_clicked(step: tuple, key: str) -> None:
     game = st.session_state.get(GAME_KEY)
 
     if not isinstance(game, SuddenDeathGame):
         return
 
-    key = f"mp_map_{game.id}_{'_'.join(map(str, step))}"
     selection = (st.session_state.get(key) or {}).get("selection") or {}
-    objects = (selection.get("objects") or {}).get("hidden") or []
+    objects = selection.get("objects") or {}
+    picked = [*(objects.get("hidden") or []), *(objects.get("hidden_picked") or [])]
 
-    if not objects:
+    if not picked:
         return
 
-    point_id = str(objects[0].get("id", ""))
+    point_id = str(picked[0].get("id", ""))
 
     if game.current_round.mode == POINT_AND_NAME:
         _change_round(step, lambda map_round: map_round.with_pending(point_id))
     else:
         _change_round(step, lambda map_round: map_round.with_named_point(point_id))
+
+
+def _reveal(step: tuple) -> None:
+    _change_round(step, MapRound.with_shown)
 
 
 def _decide(step: tuple, valid: bool) -> None:
@@ -968,8 +1098,8 @@ def _check_answer(step: tuple) -> None:
             language=current_locale(),
             bounds=search_bounds(map_round.points),
         )
-    except geo.GeoServiceError:
-        st.session_state[CHECK_KEY] = {**check, "kind": "offline"}
+    except geo.GeoServiceError as error:
+        st.session_state[CHECK_KEY] = {**check, "kind": error.kind}
         return
 
     if place is None:
@@ -977,23 +1107,25 @@ def _check_answer(step: tuple) -> None:
         return
 
     check["place"] = {"name": place.name, "lat": place.lat, "lon": place.lon}
-    near = near_point(
-        list(map_round.points),
-        place.lat,
-        place.lon,
-        all_points=map_round.points,
-    )
+    # Only hidden points: a place close to a revealed one is simply wrong.
+    near = near_point(hidden, place.lat, place.lon, all_points=map_round.points)
 
     if near is None:
         st.session_state[CHECK_KEY] = {**check, "kind": "miss"}
-    elif near in hidden:
-        st.session_state[CHECK_KEY] = {**check, "kind": "near", "point": near.id}
-    else:
-        st.session_state[CHECK_KEY] = {**check, "kind": "revealed"}
+        return
 
-
-def _accept_near(step: tuple, point_id: str) -> None:
-    _change_round(step, lambda map_round: map_round.with_named_point(point_id))
+    # Revealed and decided as in "point and name": the host sees the name.
+    if _change_round(
+        step,
+        lambda current: current.with_pending(near.id, shown=True),
+    ):
+        new_step = _step(st.session_state[GAME_KEY])
+        st.session_state[CHECK_KEY] = {
+            **check,
+            "step": list(new_step),
+            "kind": "near",
+            "point": near.id,
+        }
 
 
 def _eliminate(step: tuple) -> None:

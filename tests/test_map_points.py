@@ -14,6 +14,7 @@ from game_night.map_points import (
     number_points,
     parse_point_list,
     points_to_text,
+    search_bounds,
     start_game,
     view_for,
 )
@@ -84,7 +85,8 @@ def test_point_list_uses_tabs_if_the_file_has_them() -> None:
     [
         ("Berlin;52.5\n", "map.error_columns", 1),
         ("Berlin;52.5;13.4\nParis;north;2.3\n", "map.error_number", 2),
-        ("Berlin;52.5;13.4\nParis;48.8;200\n", "map.error_range", 2),
+        ("Berlin;52.5;13.4\nParis;48.8;200\n", "map.error_lon_range", 2),
+        ("Berlin;52.5;13.4\nParis;98.8;20\n", "map.error_lat_range", 2),
         ("Berlin;52.5;13.4\n;48.8;2.3\n", "map.error_name", 2),
         ("Köln\nBerlin\nKoeln\n", "map.error_duplicate", 3),
     ],
@@ -95,6 +97,51 @@ def test_point_list_errors_name_the_line(text, key, line) -> None:
 
     assert error.value.message_key == key
     assert error.value.line_number == line
+
+
+def test_point_list_reads_commas_with_decimal_points() -> None:
+    points = parse_point_list("Name,Lat,Lon\nBerlin,52.52,13.4\nRom,41.9,12.5\n")
+
+    assert points.title == "Name"
+    assert [(row.name, row.lat) for row in points.rows] == [
+        ("Berlin", 52.52),
+        ("Rom", 41.9),
+    ]
+
+
+def test_names_with_commas_are_kept_without_positions() -> None:
+    points = parse_point_list("Frankfurt, Oder\nHalle, Saale\n")
+
+    assert [row.name for row in points.rows] == ["Frankfurt, Oder", "Halle, Saale"]
+
+
+def test_point_list_reads_minus_signs_from_wikipedia() -> None:
+    points = parse_point_list("Buenos Aires;\u221234.6;\u221258.4\n")
+
+    assert (points.title, points.rows[0].lat, points.rows[0].lon) == ("", -34.6, -58.4)
+
+
+def test_a_single_word_header_is_the_title() -> None:
+    points = parse_point_list("Hauptstädte\nBerlin\nParis\n")
+
+    assert points.title == "Hauptstädte"
+    assert [row.name for row in points.rows] == ["Berlin", "Paris"]
+
+
+def test_a_name_needs_a_letter() -> None:
+    with pytest.raises(PointListError) as error:
+        parse_point_list("Berlin\n???\n")
+
+    assert error.value.message_key == "map.error_name"
+
+
+def test_view_keeps_points_across_the_180th_meridian_together() -> None:
+    islands = number_points([("Fiji", -17.7, 178.0), ("Samoa", -13.8, -172.1)])
+    lat, lon, zoom = view_for(islands)
+
+    assert lon > 170 or lon < -170
+    assert zoom > 3
+    assert search_bounds(islands) is None
 
 
 def test_point_list_with_positions_can_be_read_again() -> None:
@@ -147,8 +194,10 @@ def test_a_picked_point_is_shown_until_the_host_decides() -> None:
     assert map_round.pending == _id("Berlin")
     assert map_round.current_team_id() == "a"
     assert _id("Berlin") not in [point.id for point in map_round.hidden_points()]
+    # Not decided before the name is shown.
+    assert map_round.with_decision(True) is map_round
 
-    map_round = map_round.with_decision(True)
+    map_round = map_round.with_shown().with_decision(True)
 
     assert map_round.pending == ""
     assert map_round.named_point_ids() == {_id("Berlin"): "a"}
@@ -156,7 +205,7 @@ def test_a_picked_point_is_shown_until_the_host_decides() -> None:
 
 
 def test_a_wrong_name_reveals_the_point_and_puts_the_team_out() -> None:
-    map_round = _round().with_pending(_id("Köln")).with_decision(False)
+    map_round = _round().with_pending(_id("Köln")).with_shown().with_decision(False)
 
     assert map_round.active_team_ids() == ["b", "c"]
     assert map_round.missed_point_ids() == {_id("Köln")}
@@ -164,21 +213,33 @@ def test_a_wrong_name_reveals_the_point_and_puts_the_team_out() -> None:
     assert len(map_round.hidden_points()) == 3
 
 
-def test_only_one_point_can_be_picked_per_turn() -> None:
-    map_round = _round().with_pending("1")
+def test_another_point_can_be_picked_until_the_name_is_shown() -> None:
+    map_round = _round().with_pending("1").with_pending("2")
 
-    assert map_round.with_pending("2").pending == "1"
+    assert map_round.pending == "2"
+
+    map_round = map_round.with_shown()
+
+    assert map_round.with_pending("3").pending == "2"
     assert map_round.with_elimination() is map_round
 
 
+def test_out_after_picking_keeps_the_point_hidden() -> None:
+    map_round = _round().with_pending("1").with_elimination()
+
+    assert map_round.active_team_ids() == ["b", "c"]
+    assert map_round.pending == ""
+    assert len(map_round.hidden_points()) == len(POINTS)
+
+
 def test_a_revealed_point_cannot_be_picked_again() -> None:
-    map_round = _round().with_pending("1").with_decision(True)
+    map_round = _round().with_pending("1").with_shown().with_decision(True)
 
     assert map_round.with_pending("1") is map_round
 
 
 def test_a_picked_point_can_be_taken_back() -> None:
-    map_round = _round().with_pending("1").with_decision(True).with_pending("2")
+    map_round = _round().with_pending("1").with_shown().with_decision(True).with_pending("2")
 
     map_round = map_round.without_last_turn()
 
@@ -221,10 +282,11 @@ def test_a_wrong_place_is_drawn_and_puts_the_team_out() -> None:
     assert map_round.active_team_ids() == ["a", "b", "c"]
 
 
-def test_points_cannot_be_picked_when_any_place_is_named() -> None:
-    map_round = _round(NAME_ANY)
+def test_a_place_close_to_a_point_is_decided_like_a_picked_one() -> None:
+    map_round = _round(NAME_ANY).with_pending("3", shown=True)
 
-    assert map_round.with_pending("1") is map_round
+    assert map_round.shown
+    assert map_round.with_decision(False).missed_point_ids() == {"3"}
 
 
 # End of a round
@@ -245,12 +307,12 @@ def test_the_round_does_not_end_while_the_last_point_is_picked() -> None:
     map_round = _round()
 
     for point in POINTS[:-1]:
-        map_round = map_round.with_pending(point.id).with_decision(True)
+        map_round = map_round.with_pending(point.id).with_shown().with_decision(True)
 
     map_round = map_round.with_pending(POINTS[-1].id)
 
     assert not map_round.is_finished()
-    assert map_round.with_decision(False).is_finished()
+    assert map_round.with_shown().with_decision(False).is_finished()
 
 
 def test_the_last_team_in_wins() -> None:

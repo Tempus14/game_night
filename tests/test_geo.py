@@ -62,15 +62,48 @@ def test_offline_search_raises_and_is_tried_again(monkeypatch) -> None:
 
     monkeypatch.setattr(geo, "_fetch", fetch)
 
+    # Known to be offline for a while: no waiting for every search.
+    with pytest.raises(geo.GeoServiceError):
+        geo.search_place("Köln")
+    assert calls == []
+
+    geo.check_again()
+
     assert geo.search_place("Köln") is None
     assert len(calls) == 1
 
 
-def test_an_unreadable_answer_raises(monkeypatch) -> None:
-    monkeypatch.setattr(geo, "_fetch", lambda url, *, timeout: b"<html>")
+@pytest.mark.parametrize(
+    "answer",
+    [b"<html>", b'[{"lat": "nan", "lon": "7"}]', b'[{"lat": "95", "lon": "7"}]'],
+)
+def test_an_unreadable_answer_is_refused(monkeypatch, answer) -> None:
+    monkeypatch.setattr(geo, "_fetch", lambda url, *, timeout: answer)
 
-    with pytest.raises(geo.GeoServiceError):
+    with pytest.raises(geo.GeoServiceError) as error:
         geo.search_place("Köln")
+
+    assert error.value.kind == geo.REFUSED
+    # The connection is fine.
+    assert not geo._known_offline()
+
+
+def test_a_refused_request_is_not_taken_for_offline(monkeypatch) -> None:
+    def fetch(url: str, *, timeout: float) -> bytes:
+        raise geo.GeoServiceError("429 Too Many Requests", geo.REFUSED)
+
+    monkeypatch.setattr(geo, "_fetch", fetch)
+
+    with pytest.raises(geo.GeoServiceError) as error:
+        geo.search_place("Köln")
+
+    assert error.value.kind == geo.REFUSED
+    assert not geo._known_offline()
+
+
+def test_a_very_long_answer_is_not_searched(requests) -> None:
+    assert geo.search_place("x" * 500) is None
+    assert requests == []
 
 
 def test_connection_check_is_kept_for_a_while(requests) -> None:

@@ -483,7 +483,7 @@ h1 {
 .map-reveal {
     align-items: center;
     background: var(--secondary-background-color);
-    border: 2px solid #eab308;
+    border: 3px solid #0f172a;
     border-radius: var(--base-radius, 0.5rem);
     color: var(--text-color);
     display: flex;
@@ -493,7 +493,8 @@ h1 {
 }
 
 .map-reveal-number {
-    background: #eab308;
+    background: #fff;
+    border: 4px solid #0f172a;
     border-radius: 999px;
     color: #0f172a;
     font-size: 1.4rem;
@@ -510,29 +511,79 @@ h1 {
 }
 
 /* Big buttons, as in Name One More. */
+.st-key-mp_reveal button,
 .st-key-mp_right button,
 .st-key-mp_wrong button,
-.st-key-mp_out button,
-.st-key-mp_accept_near button {
-    min-height: 4rem;
+.st-key-mp_out button {
+    min-height: 4.5rem;
 }
 
+.st-key-mp_reveal button p,
 .st-key-mp_right button p,
 .st-key-mp_wrong button p,
-.st-key-mp_out button p,
-.st-key-mp_accept_near button p {
-    font-size: 1.4rem;
+.st-key-mp_out button p {
+    font-size: 1.6rem;
     font-weight: 800;
 }
 
+/* Right is green, so that it is never taken for a team color or for Out. */
+.st-key-mp_right button,
+.st-key-mp_right button:hover,
+.st-key-mp_right button:focus,
+.st-key-mp_right button:active {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: #fff;
+}
+
+.st-key-mp_right button:hover {
+    background: #15803d;
+}
+
+/* Streamlit's hover and focus colors would make the white text unreadable. */
 .st-key-mp_wrong button,
-.st-key-mp_out button {
+.st-key-mp_out button,
+.st-key-nom_out button:hover,
+.st-key-nom_out button:focus,
+.st-key-nom_out button:active,
+.st-key-mp_wrong button:focus,
+.st-key-mp_wrong button:active,
+.st-key-mp_out button:focus,
+.st-key-mp_out button:active {
     background: var(--red-color, #dc2626);
     border-color: var(--red-color, #dc2626);
     color: #fff;
 }
 
-.st-key-mp_map_frame {
+.st-key-nom_out button:hover,
+.st-key-mp_wrong button:hover,
+.st-key-mp_out button:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+    color: #fff;
+}
+
+/* Smaller than in Name One More, so that the map fits on the screen. */
+.st-key-mp_turn .nom-turn {
+    font-size: 1.6rem;
+    margin: 0.2rem 0;
+}
+
+/* The buttons of a turn, in the same place in every step. */
+.st-key-mp_actions {
+    min-height: 8.5rem;
+}
+
+.map-last {
+    border-left: 0.35rem solid var(--team-color);
+    color: var(--text-color);
+    font-size: 1.15rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    padding-left: 0.6rem;
+}
+
+[class*="st-key-mp_frame_"] {
     border:
         1px solid var(--border-color, rgba(148, 163, 184, 0.35));
     border-radius: var(--base-radius, 0.5rem);

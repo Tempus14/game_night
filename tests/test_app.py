@@ -1375,7 +1375,8 @@ def _pick(app: AppTest, name: str) -> AppTest:
     app.session_state["map_points_game"] = game.with_current_round(
         game.current_round.with_pending(point.id)
     )
-    return app.run()
+    app.run()
+    return _click(app, "Reveal name")
 
 
 def _answer(app: AppTest, answer: str) -> AppTest:
@@ -1412,8 +1413,8 @@ def test_map_points_is_played_and_saved() -> None:
     _pick(app, "Berlin")
     assert "Berlin" in "".join(item.value for item in app.markdown)
     _click(app, "✓ Right")
-    _click(app, "✗ Out (no answer)")
-    _click(app, "✗ Out (no answer)")
+    _click(app, "✗ Out")
+    _click(app, "✗ Out")
 
     assert "Alpha wins this round!" in [item.value for item in app.success]
     _click(app, "End Game and Save Result")
@@ -1448,7 +1449,7 @@ def test_map_points_picked_point_can_be_taken_back() -> None:
     app = _start_map_points()
     _pick(app, "Köln")
 
-    _click(app, "Take back last click")
+    _click(app, "Take back last step")
 
     assert _map_round(app).pending == ""
     assert _map_round(app).current_team_id() == "a"
@@ -1492,9 +1493,38 @@ def test_map_points_place_close_to_a_point_can_count(monkeypatch) -> None:
 
     _answer(app, "Cologne")
 
-    assert "close to point 3" in app.info[0].value
-    _click(app, "✓ Yes, point 3 counts")
+    # Revealed and decided as a picked point.
+    assert _map_round(app).pending == "3" and _map_round(app).shown
+    assert any("close to point 3" in item.value for item in app.caption)
+    _click(app, "✓ Right")
     assert _map_round(app).named_point_ids() == {"3": "a"}
+
+
+def test_map_points_wrong_place_close_to_a_revealed_point_is_drawn(
+    monkeypatch,
+) -> None:
+    _online(monkeypatch, {"Potsdam": ("Potsdam", 52.40, 13.06)})
+    app = _start_map_points("name")
+    _answer(app, "Berlin")
+
+    _answer(app, "Potsdam")
+
+    assert app.error[0].value.startswith("Potsdam is not on the map.")
+    _click(app, "✗ Out")
+    assert [miss.name for miss in _map_round(app).misses()] == ["Potsdam"]
+
+
+def test_map_points_two_previews_can_be_shown() -> None:
+    app = _open("map_points_game")
+    app.number_input(key="map_points_round_count").set_value(2).run()
+    _load_places(app, 1)
+    _load_places(app, 2)
+
+    for toggle in app.toggle:
+        toggle.set_value(True)
+    app.run()
+
+    assert not app.exception
 
 
 def test_map_points_works_offline() -> None:
@@ -1521,7 +1551,7 @@ def test_map_points_places_without_position_need_a_connection() -> None:
     app = _open("map_points_game")
     _load_places(app, 1, "Hamburg;53.55;9.99\nBerlin\nRom\n")
 
-    assert any("Lines 2, 3 have no position" in error for error in _errors(app))
+    assert any(error.endswith("Lines: 2, 3") for error in _errors(app))
     assert next(b for b in app.button if b.label == "Start game").disabled
 
 
@@ -1530,7 +1560,10 @@ def test_map_points_places_without_position_are_looked_up(monkeypatch) -> None:
     app = _open("map_points_game")
     _load_places(app, 1, "Hamburg;53.55;9.99\nBerlin\nAtlantis\n")
 
-    assert any("lines 3 were not found" in error for error in _errors(app))
+    assert any(
+        "not found online" in error and error.endswith("Lines: 3")
+        for error in _errors(app)
+    )
 
     _load_places(app, 1, "Hamburg;53.55;9.99\nBerlin\n")
 

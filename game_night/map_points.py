@@ -4,11 +4,12 @@ A map shows numbered points without their names. The teams take turns, as in
 every sudden-death game, and a round has one of two modes:
 
 - Point and name: the team picks a hidden point and names it. The host clicks
-  the point, its name is revealed, and the host decides. A wrong answer puts
-  the team out, and the point stays revealed, so nobody can name it any more.
+  the point, then reveals its name and decides. A wrong answer puts the team
+  out, and the point stays revealed, so nobody can name it any more.
 - Name any place: the team names a place that is still hidden. A right answer
   reveals its point. A wrong answer puts the team out, and the place that was
-  named can be drawn where it really is.
+  named can be drawn where it really is. A place close to a hidden point is
+  revealed and decided as in "point and name".
 
 The round ends when one team is left, when all points are revealed, or when
 the host ends it.
@@ -116,9 +117,11 @@ class MapRound:
     points: tuple[MapPoint, ...]
     elimination: EliminationRound
     reveals: tuple[Reveal, ...] = ()
-    # In the mode "point and name": the point the current team picked. Its
-    # name is shown while the host decides.
+    # The point the current team picked, before the host decides.
     pending: str = ""
+    # Whether the name of the picked point is shown. Until then, the host can
+    # still pick another point, for example after a misclick.
+    shown: bool = False
 
     # The parts every sudden-death round has.
 
@@ -201,21 +204,28 @@ class MapRound:
     def with_start(self) -> "MapRound":
         return replace(self, elimination=self.elimination.with_start())
 
-    def with_pending(self, point_id: str) -> "MapRound":
-        """Point and name: the current team picked a hidden point."""
+    def with_pending(self, point_id: str, *, shown: bool = False) -> "MapRound":
+        """The current team picked a hidden point. Another point can be picked
+        until its name is shown."""
         if (
-            self.mode != POINT_AND_NAME
-            or self.pending
+            self.shown
             or self.current_team_id() is None
-            or not self._is_hidden(point_id)
+            or not (self._is_hidden(point_id) or point_id == self.pending)
         ):
             return self
 
-        return replace(self, pending=point_id)
+        return replace(self, pending=point_id, shown=shown)
+
+    def with_shown(self) -> "MapRound":
+        """Reveal the name of the picked point."""
+        if not self.pending or self.current_team_id() is None:
+            return self
+
+        return replace(self, shown=True)
 
     def with_decision(self, valid: bool) -> "MapRound":
-        """Point and name: the host decides about the picked point."""
-        if not self.pending or self.current_team_id() is None:
+        """The host decides about the picked point, once its name is shown."""
+        if not self.shown or self.current_team_id() is None:
             return self
 
         return self._with_turn(valid, Reveal(len(self.turns), self.pending))
@@ -232,9 +242,10 @@ class MapRound:
         return self._with_turn(True, Reveal(len(self.turns), point_id))
 
     def with_elimination(self, miss: Miss | None = None) -> "MapRound":
-        """The current team is out without picking a point, for example
-        because the time is up. A wrong place can be drawn on the map."""
-        if self.pending or self.current_team_id() is None:
+        """The current team is out without naming a point, for example
+        because the time is up. A point that was picked, but not revealed,
+        stays hidden. A wrong place can be drawn on the map."""
+        if self.shown or self.current_team_id() is None:
             return self
 
         if miss is None:
@@ -247,13 +258,18 @@ class MapRound:
         if not self.started:
             return self
 
-        return replace(self, elimination=self.elimination.with_end(), pending="")
+        return replace(
+            self,
+            elimination=self.elimination.with_end(),
+            pending="",
+            shown=False,
+        )
 
     def without_last_turn(self) -> "MapRound":
         """Take back the last click: a picked point, ending the round, or else
         the last turn."""
         if self.pending:
-            return replace(self, pending="")
+            return replace(self, pending="", shown=False)
 
         elimination = self.elimination.without_last_turn()
         reveals = tuple(
@@ -274,7 +290,13 @@ class MapRound:
             return self
 
         reveals = self.reveals if reveal is None else (*self.reveals, reveal)
-        return replace(self, elimination=elimination, reveals=reveals, pending="")
+        return replace(
+            self,
+            elimination=elimination,
+            reveals=reveals,
+            pending="",
+            shown=False,
+        )
 
     def to_dict(self) -> dict[str, Any]:
         reveals = {reveal.turn: reveal for reveal in self.reveals}
@@ -357,10 +379,12 @@ def parse_point_list(text: str) -> PointList:
 
     A line has the name, latitude and longitude, or only the name. Then the
     position is looked up. The columns are separated by tabs or semicolons,
-    whichever the file uses. A first row with three columns whose latitude
-    does not start with a digit is taken for a header.
+    whichever the file uses, or by commas if the file has neither and its
+    positions use decimal points. A first row whose latitude and longitude have
+    no digits is taken for a header, and so is a first row with a single word
+    such as "Cities".
     """
-    delimiter = "\t" if "\t" in text else ";"
+    delimiter = _delimiter(text)
     rows = []
     title = ""
     seen_row = False
@@ -391,32 +415,39 @@ def parse_point_list(text: str) -> PointList:
         name = fields[0]
 
         if len(fields) == 1:
+            if is_first_row and name.casefold() in HEADER_WORDS:
+                title = name
+                continue
+
             place = PlaceRow(line_number, name)
         else:
             raw_lat, raw_lon = fields[1], fields[2]
 
-            if is_first_row and not re.match(r"[+-]?[0-9]", raw_lat):
+            if is_first_row and not re.search(r"[0-9]", raw_lat + raw_lon):
                 title = name
                 continue
 
             place = PlaceRow(
                 line_number,
                 name,
-                _coordinate(raw_lat, 90, line_number),
-                _coordinate(raw_lon, 180, line_number),
+                _coordinate(raw_lat, "lat", line_number),
+                _coordinate(raw_lon, "lon", line_number),
             )
 
-        if not name:
+        keys = name_keys(name)
+
+        # A name needs a letter or a digit, so that it can be typed.
+        if not any(keys):
             raise PointListError("map.error_name", line_number)
 
-        keys = name_keys(name)
         same = next((line for other, line in names if other & keys), None)
 
+        # Only line numbers are named: the screen may be shared.
         if same is not None:
             raise PointListError(
                 "map.error_duplicate",
                 line_number,
-                {"name": name, "line": same},
+                {"line": same},
             )
 
         names.append((keys, line_number))
@@ -425,9 +456,40 @@ def parse_point_list(text: str) -> PointList:
     return PointList(rows, title)
 
 
-def _coordinate(raw: str, limit: int, line_number: int) -> float:
+# A first row with a single one of these words is a header.
+HEADER_WORDS = {
+    "name", "names", "place", "places", "city", "cities", "capital",
+    "capitals", "country", "countries", "location", "locations",
+    "ort", "orte", "stadt", "städte", "staedte", "hauptstadt",
+    "hauptstädte", "hauptstaedte", "land", "länder", "laender",
+}
+LIMITS = {"lat": 90, "lon": 180}
+
+
+def _delimiter(text: str) -> str:
+    if "\t" in text:
+        return "\t"
+
+    if ";" in text or "," not in text:
+        return ";"
+
+    # Commas only, as English spreadsheets save CSV files: the positions then
+    # use decimal points, as in `Berlin,52.52,13.40`.
+    number = r"\s*[+\-\u2212]?\d+(\.\d+)?\s*"
+    lines = [line for line in text.splitlines() if line.strip()]
+
+    if any(re.fullmatch(rf"[^,]*,{number},{number},*", line) for line in lines):
+        return ","
+
+    return ";"
+
+
+def _coordinate(raw: str, axis: str, line_number: int) -> float:
+    # Wikipedia and word processors write a minus sign or a dash.
+    cleaned = raw.replace("\u2212", "-").replace("\u2013", "-")
+
     try:
-        value = float(parse_number(raw))
+        value = float(parse_number(cleaned))
     except ValueError:
         raise PointListError(
             "map.error_number",
@@ -435,12 +497,8 @@ def _coordinate(raw: str, limit: int, line_number: int) -> float:
             {"value": raw},
         ) from None
 
-    if not -limit <= value <= limit:
-        raise PointListError(
-            "map.error_range",
-            line_number,
-            {"value": raw, "limit": limit},
-        )
+    if not -LIMITS[axis] <= value <= LIMITS[axis]:
+        raise PointListError(f"map.error_{axis}_range", line_number, {"value": raw})
 
     return value
 
@@ -529,9 +587,17 @@ def _map_size_km(points: tuple[MapPoint, ...]) -> float:
 
 
 def bounds(points) -> tuple[float, float, float, float]:
-    """South, west, north and east of the points."""
+    """South, west, north and east of the points.
+
+    Points on both sides of the 180th meridian, such as Fiji and Samoa, are
+    kept together: then east is more than 180.
+    """
     lats = [point.lat for point in points]
     lons = [point.lon for point in points]
+
+    if max(lons) - min(lons) > 180:
+        lons = [lon + 360 if lon < 0 else lon for lon in lons]
+
     return min(lats), min(lons), max(lats), max(lons)
 
 
@@ -540,17 +606,25 @@ def view_for(points) -> tuple[float, float, float]:
     south, west, north, east = bounds(points)
     lat = (south + north) / 2
     lon = (west + east) / 2
+
+    if lon > 180:
+        lon -= 360
+
     # Web maps stretch the north-south direction away from the equator.
     stretch = 1 / max(math.cos(math.radians(lat)), 0.2)
     span = max(east - west, (north - south) * stretch * 1.6, 0.05)
-    zoom = math.log2(360 / span) - 0.6
+    zoom = math.log2(360 / span) - 0.35
     return lat, lon, round(min(max(zoom, 1.0), 12.0), 2)
 
 
-def search_bounds(points) -> tuple[float, float, float, float]:
+def search_bounds(points) -> tuple[float, float, float, float] | None:
     """The area in which a named place is searched first: the map, and as
-    much again around it."""
+    much again around it. None across the 180th meridian."""
     south, west, north, east = bounds(points)
+
+    if east > 180:
+        return None
+
     lat_room = max((north - south) / 2, 1)
     lon_room = max((east - west) / 2, 1)
     return (

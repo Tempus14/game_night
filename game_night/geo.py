@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import math
 import threading
 import time
 import urllib.error
@@ -29,16 +30,29 @@ SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 USER_AGENT = "game-night-scoreboard/1.0"
 SECONDS_BETWEEN_SEARCHES = 1.0
 TIMEOUT_SECONDS = 6
-# How long the result of a connection check is kept.
+# How long the result of a connection check is kept. A failed search counts
+# as a check too, so that an offline game does not wait for every search.
 CHECK_SECONDS = 30
+# Longer answers are not searched: they cannot be a place, and the service
+# refuses very long requests.
+MAX_QUERY_LENGTH = 200
 
 _search_lock = threading.Lock()
 _last_search = 0.0
 _last_check: tuple[float, bool] | None = None
 
 
+OFFLINE = "offline"
+REFUSED = "refused"
+
+
 class GeoServiceError(Exception):
-    """The map service cannot be reached, or its answer cannot be read."""
+    """The map service cannot be reached, refuses the request, or its answer
+    cannot be read."""
+
+    def __init__(self, message: str, kind: str = OFFLINE) -> None:
+        self.kind = kind
+        super().__init__(message)
 
 
 @dataclass(frozen=True)
@@ -78,10 +92,21 @@ def search_place(
     east) are preferred. Returns None if nothing is found."""
     query = " ".join(query.split())
 
-    if not query:
+    if not query or len(query) > MAX_QUERY_LENGTH:
         return None
 
+    if _known_offline():
+        raise GeoServiceError("offline")
+
     return _search_place(query, language, bounds)
+
+
+def _known_offline() -> bool:
+    return (
+        _last_check is not None
+        and not _last_check[1]
+        and time.monotonic() - _last_check[0] < CHECK_SECONDS
+    )
 
 
 @lru_cache(maxsize=512)
@@ -111,13 +136,23 @@ def _search_place(
 
         result = results[0]
         name = str(result.get("name") or result.get("display_name") or query)
-        return Place(name, float(result["lat"]), float(result["lon"]))
+        lat, lon = float(result["lat"]), float(result["lon"])
     except (ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
-        raise GeoServiceError(str(error)) from error
+        raise GeoServiceError(str(error), REFUSED) from error
+
+    if not (
+        math.isfinite(lat)
+        and math.isfinite(lon)
+        and -90 <= lat <= 90
+        and -180 <= lon <= 180
+    ):
+        raise GeoServiceError(f"position out of range: {lat}, {lon}", REFUSED)
+
+    return Place(name, lat, lon)
 
 
 def _rate_limited_fetch(url: str) -> bytes:
-    global _last_search
+    global _last_search, _last_check
 
     with _search_lock:
         wait = SECONDS_BETWEEN_SEARCHES - (time.monotonic() - _last_search)
@@ -127,6 +162,10 @@ def _rate_limited_fetch(url: str) -> bytes:
 
         try:
             return _fetch(url, timeout=TIMEOUT_SECONDS)
+        except GeoServiceError as error:
+            if error.kind == OFFLINE:
+                _last_check = (time.monotonic(), False)
+            raise
         finally:
             _last_search = time.monotonic()
 
@@ -138,6 +177,9 @@ def _fetch(url: str, *, timeout: float) -> bytes:
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read()
+    except urllib.error.HTTPError as error:
+        # Reached, but refused, for example too many requests.
+        raise GeoServiceError(str(error), REFUSED) from error
     except (
         urllib.error.URLError,
         http.client.HTTPException,
