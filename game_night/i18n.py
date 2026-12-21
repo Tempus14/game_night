@@ -350,7 +350,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "All points are revealed. The teams still in share first place."
         ),
         "map.round_result": "Result of this round",
-        "map.solution": "All places of this round:",
         "map.next_round": "Next round",
         "map.undo": "Take back last step",
         "map.host_controls": "Host controls",
@@ -903,7 +902,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "map.winner": "{team} gewinnt diese Runde!",
         "map.round_result": "Ergebnis dieser Runde",
-        "map.solution": "Alle Orte dieser Runde:",
         "map.next_round": "Nächste Runde",
         "map.undo": "Letzten Schritt zurücknehmen",
         "map.host_controls": "Spielleitung",

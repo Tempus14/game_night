@@ -20,6 +20,7 @@ import streamlit as st
 from game_night import geo
 from game_night.higher_lower import decode_file
 from game_night.map_points import (
+    DEFAULT_MAP_SIZE,
     MODES,
     NAME_ANY,
     POINT_AND_NAME,
@@ -65,7 +66,14 @@ CHECK_KEY = "map_points_check"
 # Counts the changes of the game, for the key of the map.
 MAP_VERSION_KEY = "map_points_map_version"
 DEFAULT_TURN_SECONDS = 15
-MAP_HEIGHT = 320
+# The height of the preview in the setup. The map of the game is as high as the
+# window, see `.st-key-mp_map_area` in styles.css.
+PREVIEW_HEIGHT = 420
+# The map height, in pixels, at which points and names have their normal size.
+# They grow with the map, so that they can be read on a shared screen.
+NORMAL_MAP_HEIGHT = 640
+# The last known size of the map in the browser.
+MAP_SIZE_KEY = "_map_points_map_size"
 # With fewer places per team, a round often ends before one team is left.
 FEW_POINTS_PER_TEAM = 3
 
@@ -486,9 +494,17 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
     if set(game.team_ids) != set(teams):
         st.warning(text("map.teams_changed"))
 
-    play_column, scoreboard_column = game_columns(0.74, 0.26)
+    step = _step(game)
 
-    with play_column:
+    # The map takes all the room there is. Everything else is next to it, so
+    # that the map never moves.
+    with st.container(key="mp_play"):
+        map_column, side_column = st.columns([0.72, 0.28], gap="medium")
+
+    with map_column, st.container(key="mp_map_area"):
+        _render_game_map(game, teams, step)
+
+    with side_column:
         heading = text(
             "map.round_heading",
             number=game.current + 1,
@@ -501,7 +517,6 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
         st.subheader(heading)
         _render_connection()
         render_team_status(map_round, teams, "map")
-        step = _step(game)
 
         if map_round.current_team_id() is None:
             # No turn is running. Otherwise a turn that comes back, after
@@ -527,8 +542,79 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
             st.button(text("map.abandon"), on_click=_abandon)
             st.caption(text("map.abandon_caption"))
 
-    with scoreboard_column:
         render_compact_scoreboard(state)
+
+
+def _render_game_map(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
+    map_round: MapRound = game.current_round
+    size = _map_size()
+    key = _map_key(size)
+    running = map_round.started and not map_round.is_finished()
+    clickable = running and not map_round.shown
+    _render_map(
+        map_round,
+        teams,
+        key=key,
+        size=size,
+        height="stretch",
+        on_click=partial(_map_clicked, step, key) if clickable else None,
+        # After the round, the map shows all places.
+        show_all=map_round.is_finished(),
+        wrong_place=_checked_place(step) if running else None,
+    )
+
+
+# Tells how large the map is in the browser: only then can the points fill it.
+# Rounded, so that small changes of the window do not redraw the map.
+MEASURE_MAP_JS = """
+    export default function ({ setStateValue, parentElement }) {
+        const area = document.querySelector(".st-key-mp_map_area");
+        if (!area) return;
+        // Once, when the game appears: the setup may have been scrolled.
+        if (!parentElement.mapPointsShown) {
+            parentElement.mapPointsShown = true;
+            document.querySelector('[data-testid="stMain"]')?.scrollTo(0, 0);
+        }
+        let sent = "";
+        let timer = null;
+        const measure = () => {
+            const box = area.getBoundingClientRect();
+            const size = [box.width, box.height].map(
+                (value) => Math.floor(value / 20) * 20
+            );
+            if (size[0] < 100 || size[1] < 100 || size.join() === sent) return;
+            sent = size.join();
+            setStateValue("size", size);
+        };
+        const observer = new ResizeObserver(() => {
+            clearTimeout(timer);
+            timer = setTimeout(measure, 150);
+        });
+        observer.observe(area);
+        return () => {
+            clearTimeout(timer);
+            observer.disconnect();
+        };
+    }
+"""
+
+
+def _map_size() -> tuple[int, int]:
+    """Width and height of the map in the browser, in pixels."""
+    # Registered on every run: the module is only imported once, but the
+    # registry belongs to the running app.
+    measure_map = st.components.v2.component("map_points_map_size", js=MEASURE_MAP_JS)
+
+    with st.container(key="mp_map_measure"):
+        measured = measure_map(key="mp_map_size", on_size_change=lambda: None)
+
+    size = getattr(measured, "size", None)
+
+    if size:
+        # Kept, because the value is lost when switching views.
+        st.session_state[MAP_SIZE_KEY] = (int(size[0]), int(size[1]))
+
+    return st.session_state.get(MAP_SIZE_KEY, DEFAULT_MAP_SIZE)
 
 
 def _render_connection() -> None:
@@ -554,7 +640,6 @@ def _render_round_start(map_round: MapRound, teams: dict, step: tuple) -> None:
         on_click=_start_round,
         args=(step,),
     )
-    _render_map(map_round, teams, key=_map_key())
 
 
 def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
@@ -567,20 +652,15 @@ def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
     check = _check(step)
     banner = text(f"map.turn_{map_round.mode}", team=team_name(teams, team_id, "map"))
 
-    if not map_round.turn_seconds:
-        with st.container(key="mp_turn"):
-            render_turn_banner(teams, team_id, banner)
-    else:
-        banner_column, timer_column = st.columns([0.7, 0.3], vertical_alignment="center")
+    with st.container(key="mp_turn"):
+        render_turn_banner(teams, team_id, banner)
 
-        with banner_column, st.container(key="mp_turn"):
-            render_turn_banner(teams, team_id, banner)
-
+    if map_round.turn_seconds:
         # The timer stops once the team has answered. Its place stays, so
         # that nothing moves.
         answered = map_round.shown or (check is not None and check["kind"] == "miss")
 
-        with timer_column, st.container(key="mp_timer"):
+        with st.container(key="mp_timer"):
             if not answered:
                 render_timer(
                     CLOCK_KEY,
@@ -589,7 +669,6 @@ def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
                     text("map.time_up"),
                 )
 
-    # The buttons stay in one place above the map, in both modes.
     with st.container(key="mp_actions"):
         _render_last_answer(map_round, teams)
 
@@ -601,27 +680,14 @@ def _render_turn(game: SuddenDeathGame, teams: dict, step: tuple) -> None:
             st.caption(text("map.click_point"))
             _out_button(step)
 
-        undo_column, count_column = st.columns([0.4, 0.6], vertical_alignment="center")
-
-        with undo_column:
-            _undo_button(map_round, step)
-
-        count_column.caption(
+        _undo_button(map_round, step)
+        st.caption(
             text(
                 "map.points_left",
                 count=len(map_round.hidden_points()),
                 total=len(map_round.points),
             )
         )
-
-    key = _map_key()
-    _render_map(
-        map_round,
-        teams,
-        key=key,
-        on_click=None if map_round.shown else partial(_map_clicked, step, key),
-        wrong_place=_checked_place(step),
-    )
 
 
 def _undo_button(map_round: MapRound, step: tuple) -> None:
@@ -803,9 +869,6 @@ def _render_round_result(
     elif st.button(text("game.end_and_save"), type="primary", key="mp_save_last"):
         _save(state, game)
 
-    st.caption(text("map.solution"))
-    _render_map(map_round, teams, key=f"mp_map_{game.id}_{game.current}_result", show_all=True)
-
     # Rounds that have not been played are not saved.
     if game.has_next_round() and st.button(text("game.end_and_save")):
         _save(state, game)
@@ -819,17 +882,25 @@ def _render_map(
     teams: dict,
     *,
     key: str,
+    size: tuple[int, int] = DEFAULT_MAP_SIZE,
+    height: int | str = PREVIEW_HEIGHT,
     on_click=None,
     show_all: bool = False,
     wrong_place: Miss | None = None,
 ) -> None:
     """Draw the points. A name is only sent to the browser once it is
-    revealed, or with `show_all`."""
+    revealed, or with `show_all`. `size` is the size in the browser: the
+    points fill it, and are drawn larger on a large map."""
+    scale = min(max(size[1] / NORMAL_MAP_HEIGHT, 0.85), 1.7)
+
+    def px(value: float) -> int:
+        return round(value * scale)
+
     named = map_round.named_point_ids()
     missed = map_round.missed_point_ids()
     misses = map_round.misses()
     # Across the 180th meridian, points are drawn next to each other.
-    drawn = layout(map_round.points, misses, wrong_place)
+    drawn = layout(map_round.points, misses, wrong_place, size)
     hidden = []
     picked = []
     shown = []
@@ -884,9 +955,9 @@ def _render_map(
             stroked=True,
             line_width_min_pixels=4,
             get_radius=1,
-            radius_min_pixels=14,
+            radius_min_pixels=px(12),
         ),
-        _text_layer("shown_names", shown, "label_color", size=19, offset=-26),
+        _text_layer("shown_names", shown, "label_color", size=px(19), offset=px(-26)),
         # The picked point: larger, with a thick dark ring, so that it never
         # looks like a team color. It can be picked again until it is shown.
         pdk.Layer(
@@ -899,22 +970,17 @@ def _render_map(
             stroked=True,
             line_width_min_pixels=5,
             get_radius=1,
-            radius_min_pixels=20,
+            radius_min_pixels=px(20),
             pickable=clickable,
         ),
         _text_layer(
             "picked_number",
             [{**item, "number": map_round.pending} for item in picked],
             LABEL_COLOR,
-            size=17,
+            size=px(17),
             offset=0,
             outline=False,
             text_field="number",
-        ),
-        *(
-            [_text_layer("picked_name", picked, LABEL_COLOR, size=22, offset=-34)]
-            if map_round.shown
-            else []
         ),
         pdk.Layer(
             "ScatterplotLayer",
@@ -926,23 +992,39 @@ def _render_map(
             stroked=True,
             line_width_min_pixels=2,
             get_radius=1,
-            radius_min_pixels=16,
+            radius_min_pixels=px(14),
             pickable=clickable,
             auto_highlight=clickable,
             highlight_color=[37, 99, 235, 255],
         ),
-        _text_layer("hidden_numbers", hidden, WHITE, size=16, offset=0, outline=False),
+        _text_layer("hidden_numbers", hidden, WHITE, size=px(16), offset=0, outline=False),
         # A cross, so that a wrong place never looks like a point, whatever
         # the colors of the teams.
         _text_layer(
             "wrong_crosses",
             wrong,
             WRONG_PLACE_COLOR,
-            size=28,
+            size=px(28),
             offset=0,
             text_field="cross",
         ),
-        _text_layer("wrong_names", wrong, WRONG_PLACE_COLOR, size=17, offset=-24),
+        _text_layer("wrong_names", wrong, WRONG_PLACE_COLOR, size=px(17), offset=px(-24)),
+        # The name that was just revealed is on top of everything, on a white
+        # box, so that it can be read above other points.
+        *(
+            [
+                _text_layer(
+                    "picked_name",
+                    picked,
+                    LABEL_COLOR,
+                    size=px(24),
+                    offset=px(-40),
+                    boxed=True,
+                )
+            ]
+            if map_round.shown
+            else []
+        ),
     ]
     deck = pdk.Deck(
         layers=layers,
@@ -956,11 +1038,11 @@ def _render_map(
 
     with st.container(key=f"mp_frame_{key}"):
         if on_click is None:
-            st.pydeck_chart(deck, height=MAP_HEIGHT, key=key)
+            st.pydeck_chart(deck, height=height, key=key)
         else:
             st.pydeck_chart(
                 deck,
-                height=MAP_HEIGHT,
+                height=height,
                 key=key,
                 on_select=on_click,
                 selection_mode="single-object",
@@ -993,11 +1075,20 @@ def _text_layer(
     size,
     offset,
     outline=True,
+    boxed=False,
     text_field="label",
 ) -> pdk.Layer:
     options = {}
 
-    if outline:
+    if boxed:
+        options = {
+            "background": True,
+            "get_background_color": WHITE,
+            "get_border_color": LABEL_COLOR,
+            "get_border_width": 2,
+            "background_padding": [8, 3],
+        }
+    elif outline:
         # A white edge keeps names readable on any part of the map.
         options = {
             "font_settings": {"sdf": True},
@@ -1043,10 +1134,12 @@ def _step(game: SuddenDeathGame) -> tuple:
     )
 
 
-def _map_key() -> str:
+def _map_key(size: tuple[int, int]) -> str:
     # A new map after every change, so that it starts without a selection and
-    # a point can be clicked again, also after a click was taken back.
-    return f"mp_map_{st.session_state.get(MAP_VERSION_KEY, 0)}"
+    # a point can be clicked again, also after a click was taken back. Also
+    # for a new size, so that the points fill it.
+    version = st.session_state.get(MAP_VERSION_KEY, 0)
+    return f"mp_map_{version}_{size[0]}_{size[1]}"
 
 
 def _change_round(step: tuple, change) -> bool:

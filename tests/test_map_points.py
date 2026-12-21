@@ -3,8 +3,10 @@ import random
 import pytest
 
 from game_night.map_points import (
+    DEFAULT_MAP_SIZE,
     NAME_ANY,
     POINT_AND_NAME,
+    WORLD_PIXELS,
     MapRoundSpec,
     Miss,
     PointListError,
@@ -15,6 +17,7 @@ from game_night.map_points import (
     parse_point_list,
     points_to_text,
     layout,
+    mercator_y,
     search_bounds,
     start_game,
     view_for,
@@ -188,12 +191,22 @@ def test_layout_keeps_points_and_wrong_place_in_view(places, wrong) -> None:
 
     drawn = layout(points, [], wrong)
     lat, lon, zoom = drawn.view
-    # Half the width of the world shown at this zoom, with some room.
-    half = 180 / 2 ** (zoom - 1)
 
     assert -180 <= lon <= 180
     for value in [*drawn.point_lons.values(), *drawn.miss_lons]:
-        assert abs(value - lon) <= half
+        assert abs(value - lon) / 360 * WORLD_PIXELS * 2**zoom <= DEFAULT_MAP_SIZE[0] / 2
+
+
+@pytest.mark.parametrize("size", [(400, 360), (840, 780), (1400, 950), (500, 900)])
+def test_points_fill_the_map_whatever_its_size(size) -> None:
+    lat, lon, zoom = view_for(POINTS, size)
+    pixels = WORLD_PIXELS * 2**zoom
+    across = [2 * abs(point.lon - lon) / 360 * pixels for point in POINTS]
+    down = [2 * abs(mercator_y(point.lat) - mercator_y(lat)) * pixels for point in POINTS]
+    share = max(max(across) / size[0], max(down) / size[1])
+
+    assert max(across) < size[0] and max(down) < size[1]
+    assert share > 0.6
 
 
 def test_layout_without_wrong_place_fits_the_points() -> None:

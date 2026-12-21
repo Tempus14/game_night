@@ -593,6 +593,12 @@ def _map_size_km(points: tuple[MapPoint, ...]) -> float:
 
 # Map view
 
+# Width and height of the map in pixels, as long as the real ones are not
+# known.
+DEFAULT_MAP_SIZE = (700, 420)
+# The width of the whole world at zoom 0, in pixels.
+WORLD_PIXELS = 512
+
 
 def meridian_shift(points) -> float | None:
     """For points on both sides of the 180th meridian that belong together,
@@ -629,10 +635,13 @@ def bounds(points) -> tuple[float, float, float, float]:
     return min(lats), min(lons), max(lats), max(lons)
 
 
-def view_for(points) -> tuple[float, float, float]:
+def view_for(
+    points,
+    size: tuple[int, int] = DEFAULT_MAP_SIZE,
+) -> tuple[float, float, float]:
     """Latitude, longitude and zoom that show all points, with some room."""
     south, west, north, east = bounds(points)
-    return fit_view([south, north], [west, east])
+    return fit_view([south, north], [west, east], size)
 
 
 def nearest_copy(lon: float, center: float) -> float:
@@ -651,7 +660,12 @@ class Layout:
     view: tuple[float, float, float]
 
 
-def layout(points, misses: list[Miss], wrong_place: Miss | None) -> Layout:
+def layout(
+    points,
+    misses: list[Miss],
+    wrong_place: Miss | None,
+    size: tuple[int, int] = DEFAULT_MAP_SIZE,
+) -> Layout:
     """The view fits the points, and the wrong place that was just named, if
     any. Earlier wrong places are drawn, but do not move the view. Every
     wrong place is drawn on the side of the world next to the points."""
@@ -667,7 +681,7 @@ def layout(points, misses: list[Miss], wrong_place: Miss | None) -> Layout:
         lats.append(wrong_place.lat)
         lons.append(miss_lons[-1])
 
-    lat, lon, zoom = fit_view(lats, lons)
+    lat, lon, zoom = fit_view(lats, lons, size)
     # The map keeps its centre between -180 and 180: everything drawn moves
     # with it.
     turn = -360 if lon > 180 else 360 if lon < -180 else 0
@@ -678,18 +692,33 @@ def layout(points, misses: list[Miss], wrong_place: Miss | None) -> Layout:
     )
 
 
-def fit_view(lats: list[float], lons: list[float]) -> tuple[float, float, float]:
-    """Latitude, longitude and zoom that show these positions, as drawn. The
-    longitude may lie beyond 180; the caller keeps the centre in range."""
-    south, north = min(lats), max(lats)
+def fit_view(
+    lats: list[float],
+    lons: list[float],
+    size: tuple[int, int] = DEFAULT_MAP_SIZE,
+) -> tuple[float, float, float]:
+    """Latitude, longitude and zoom at which these positions, as drawn, fill
+    a map of this size. The longitude may lie beyond 180; the caller keeps the
+    centre in range."""
     west, east = min(lons), max(lons)
-    lat = (south + north) / 2
-    lon = (west + east) / 2
-    # Web maps stretch the north-south direction away from the equator.
-    stretch = 1 / max(math.cos(math.radians(lat)), 0.2)
-    span = max(east - west, (north - south) * stretch * 1.6, 0.05)
-    zoom = math.log2(360 / span) - 0.15
-    return lat, lon, round(min(max(zoom, 1.0), 12.0), 2)
+    top, bottom = mercator_y(max(lats)), mercator_y(min(lats))
+    # Room at the edges for the names, which are wider than the points.
+    width = max(size[0] * 0.8 - 40, 100)
+    height = max(size[1] * 0.86 - 40, 100)
+    zoom = min(
+        math.log2(width / WORLD_PIXELS / max((east - west) / 360, 1e-6)),
+        math.log2(height / WORLD_PIXELS / max(bottom - top, 1e-6)),
+    )
+    middle = (top + bottom) / 2
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * middle))))
+    return lat, (west + east) / 2, round(min(max(zoom, 0.0), 12.0), 2)
+
+
+def mercator_y(lat: float) -> float:
+    """The height on a web map, from 0 at the top to 1 at the bottom. The
+    poles are not on it."""
+    radians = math.radians(min(max(lat, -85.0), 85.0))
+    return (1 - math.asinh(math.tan(radians)) / math.pi) / 2
 
 
 def search_bounds(points) -> tuple[float, float, float, float] | None:

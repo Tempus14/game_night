@@ -187,6 +187,10 @@ game; do not turn it on while the screen is shared.
 The points are numbered from north to south. A name only reaches the browser
 once it is revealed.
 
+While playing, the map is as high as the window, and the points and names grow
+with it. On a shared screen, close the sidebar and use the browser's full
+screen mode (F11) to make the map even larger.
+
 ### Internet connection
 
 The map background comes from [CARTO](https://carto.com/basemaps), and places
