@@ -478,6 +478,219 @@ h1 {
     font-weight: 800;
 }
 
+/* Name the Map Point */
+
+.map-reveal {
+    align-items: center;
+    background: var(--secondary-background-color);
+    border: 3px solid #0f172a;
+    border-radius: var(--base-radius, 0.5rem);
+    color: var(--text-color);
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+    padding: 0.8rem 1.2rem;
+}
+
+.map-reveal-number {
+    background: #fff;
+    border: 4px solid #0f172a;
+    border-radius: 999px;
+    color: #0f172a;
+    font-size: 1.4rem;
+    font-weight: 800;
+    min-width: 2.6rem;
+    padding: 0.2rem 0.6rem;
+    text-align: center;
+}
+
+.map-reveal-name {
+    font-size: 2.4rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+/* Big buttons, as in Name One More. */
+.st-key-mp_reveal button,
+.st-key-mp_right button,
+.st-key-mp_wrong button,
+.st-key-mp_out button {
+    min-height: 4.5rem;
+}
+
+.st-key-mp_reveal button p,
+.st-key-mp_right button p,
+.st-key-mp_wrong button p,
+.st-key-mp_out button p {
+    font-size: 1.6rem;
+    font-weight: 800;
+}
+
+/* Right is green, so that it is never taken for a team color or for Out. */
+.st-key-mp_right button,
+.st-key-mp_right button:hover,
+.st-key-mp_right button:focus,
+.st-key-mp_right button:active {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: #fff;
+}
+
+.st-key-mp_right button:hover {
+    background: #15803d;
+}
+
+/* Streamlit's hover and focus colors would make the white text unreadable. */
+.st-key-mp_wrong button,
+.st-key-mp_out button,
+.st-key-nom_out button:hover,
+.st-key-nom_out button:focus,
+.st-key-nom_out button:active,
+.st-key-mp_wrong button:focus,
+.st-key-mp_wrong button:active,
+.st-key-mp_out button:focus,
+.st-key-mp_out button:active {
+    background: var(--red-color, #dc2626);
+    border-color: var(--red-color, #dc2626);
+    color: #fff;
+}
+
+.st-key-nom_out button:hover,
+.st-key-mp_wrong button:hover,
+.st-key-mp_out button:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+    color: #fff;
+}
+
+/* While playing, the page is as wide as the window, and the map as high. */
+.block-container:has(.st-key-mp_play) {
+    max-width: none;
+    padding: 3.75rem 1.25rem 1rem;
+}
+
+.st-key-mp_map_area {
+    flex: none;
+    height: calc(100dvh - 5rem);
+    min-height: 22rem;
+}
+
+/* Hands the height down to the map. Not in full screen mode, which has its
+   own size. */
+.st-key-mp_map_area > div:has([class*="st-key-mp_frame_"]) {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.st-key-mp_map_area [class*="st-key-mp_frame_"],
+.st-key-mp_map_area [class*="st-key-mp_frame_"] > div,
+.st-key-mp_map_area [data-testid="stFullScreenFrame"],
+.st-key-mp_map_area [data-testid="stDeckGlJsonChart"] {
+    height: 100%;
+}
+
+/* The map stays in view when the column next to it is longer. */
+.st-key-mp_play [data-testid="stColumn"]:has(.st-key-mp_map_area) {
+    align-self: flex-start;
+    position: sticky;
+    top: 3.75rem;
+}
+
+.st-key-mp_map_measure {
+    height: 0;
+    position: absolute;
+}
+
+/* Side by side whenever there is room for both, and stacked otherwise. */
+.st-key-mp_play {
+    container-type: inline-size;
+}
+
+@container (min-width: 40rem) {
+    .st-key-mp_play [data-testid="stHorizontalBlock"]:has(.st-key-mp_map_area) {
+        flex-wrap: nowrap;
+    }
+
+    .st-key-mp_play [data-testid="stColumn"]:has(.st-key-mp_map_area) {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .st-key-mp_play
+    [data-testid="stColumn"]:has(.st-key-mp_map_area)
+    + [data-testid="stColumn"] {
+        flex: 0 0 clamp(18rem, 27%, 27rem);
+        min-width: 0;
+    }
+}
+
+@container (max-width: 39.99rem) {
+    .st-key-mp_play [data-testid="stHorizontalBlock"]:has(.st-key-mp_map_area) {
+        flex-wrap: wrap;
+    }
+
+    .st-key-mp_play
+    [data-testid="stHorizontalBlock"]:has(.st-key-mp_map_area)
+    > [data-testid="stColumn"] {
+        flex: 1 1 100%;
+        min-width: 100%;
+        position: static;
+    }
+
+    .st-key-mp_map_area {
+        height: 60dvh;
+    }
+}
+
+/* Next to the map there is less room than in Name One More. The sizes follow
+   the width of the column, so that long German words fit on a button. */
+.st-key-mp_turn,
+.st-key-mp_actions {
+    container-type: inline-size;
+}
+
+.st-key-mp_turn .nom-turn {
+    font-size: clamp(1.3rem, 6.5cqi, 1.8rem);
+    margin: 0.2rem 0;
+}
+
+.st-key-mp_actions [class*="st-key-mp_"] button {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+}
+
+.st-key-mp_actions .st-key-mp_reveal button p,
+.st-key-mp_actions .st-key-mp_right button p,
+.st-key-mp_actions .st-key-mp_wrong button p,
+.st-key-mp_actions .st-key-mp_out button p {
+    font-size: clamp(1.1rem, 5.5cqi, 1.6rem);
+}
+
+.st-key-mp_actions .map-reveal-name {
+    font-size: clamp(1.5rem, 9cqi, 2.4rem);
+}
+
+.map-last {
+    color: var(--text-color);
+    margin-top: 0.4rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    min-height: 1.8rem;
+    overflow-wrap: anywhere;
+    padding-left: 0.6rem;
+}
+
+.map-last-team {
+    border-left: 0.35rem solid var(--team-color);
+}
+
+[class*="st-key-mp_frame_"] {
+    border:
+        1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    border-radius: var(--base-radius, 0.5rem);
+    overflow: hidden;
+}
+
 /*
  * The layout depends on the available width, not on the window width: the
  * sidebar and the columns can leave little room even in a wide window.

@@ -22,6 +22,9 @@ from game_night.views.higher_lower_game import (
     render_add_higher_lower_game_result,
 )
 from game_night.views.history import render_game_history
+from game_night.views.map_points_game import (
+    render_add_map_points_game_result,
+)
 from game_night.views.multi_round_game import (
     render_add_multi_round_game_result,
 )
@@ -79,6 +82,11 @@ PAGES = {
         ":material/timer:",
         render_add_name_one_more_game_result,
     ),
+    "map_points_game": Page(
+        "nav.menu.map_points_game",
+        ":material/map:",
+        render_add_map_points_game_result,
+    ),
 }
 
 SECTIONS = {
@@ -88,6 +96,7 @@ SECTIONS = {
         "cutting_game",
         "higher_lower_game",
         "name_one_more_game",
+        "map_points_game",
     ),
 }
 
