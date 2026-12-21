@@ -479,6 +479,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "history.input_mode.points": "points",
         "dialog.close": "Close",
         "dialog.cancel": "Cancel",
+        "dialog.abandon_title": "Abandon this game?",
+        "dialog.abandon_warning": (
+            "The current game is lost and cannot be brought back. No result "
+            "is saved."
+        ),
+        "dialog.abandon_confirm": "Abandon game",
+        "dialog.abandon_cancel": "Keep playing",
         "dialog.delete_game_title": "Remove Game History Entry",
         "dialog.delete_missing": "This game entry no longer exists.",
         "dialog.delete_question": (
@@ -1061,6 +1068,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "history.input_mode.points": "Punkte",
         "dialog.close": "Schließen",
         "dialog.cancel": "Abbrechen",
+        "dialog.abandon_title": "Spiel wirklich abbrechen?",
+        "dialog.abandon_warning": (
+            "Der Spielstand geht verloren und lässt sich nicht "
+            "wiederherstellen. Es wird kein Ergebnis gespeichert."
+        ),
+        "dialog.abandon_confirm": "Spiel abbrechen",
+        "dialog.abandon_cancel": "Weiterspielen",
         "dialog.delete_game_title": "Spielverlauf-Eintrag entfernen",
         "dialog.delete_missing": "Dieser Spieleintrag existiert nicht mehr.",
         "dialog.delete_question": (

@@ -40,7 +40,13 @@ from game_night.map_points import (
 )
 from game_night.models import AppState
 from game_night.sudden_death import SuddenDeathGame
-from game_night.views.common import current_locale, plain, safe_hex_color, text
+from game_night.views.common import (
+    abandon_button,
+    current_locale,
+    plain,
+    safe_hex_color,
+    text,
+)
 from game_night.views.inputs import game_columns, round_selection
 from game_night.views.scoreboard import render_compact_scoreboard
 from game_night.views.sudden_death_ui import (
@@ -544,8 +550,7 @@ def _render_game(state: AppState, game: SuddenDeathGame) -> None:
                 st.button(text("map.end_round"), on_click=_end_round, args=(step,))
                 st.caption(text("map.end_round_caption"))
 
-            st.button(text("map.abandon"), on_click=_abandon)
-            st.caption(text("map.abandon_caption"))
+            abandon_button("map", _abandon)
 
         render_compact_scoreboard(state)
 

@@ -31,6 +31,7 @@ from game_night.scoring import (
     sum_round_scores,
 )
 from game_night.views.common import (
+    abandon_button,
     current_locale,
     plain,
     safe_hex_color,
@@ -374,8 +375,7 @@ def _render_game(state: AppState, game: HigherLowerGame) -> None:
                 on_click=_undo,
                 args=(len(set_round.guesses),),
             )
-            st.button(text("hl.abandon"), on_click=_abandon)
-            st.caption(text("hl.abandon_caption"))
+            abandon_button("hl", _abandon)
 
     with scoreboard_column:
         render_compact_scoreboard(state)

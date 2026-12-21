@@ -976,8 +976,9 @@ def test_higher_lower_guess_can_be_undone() -> None:
 def test_abandoning_higher_lower_keeps_the_word_sets() -> None:
     app = _start_higher_lower()
 
-    _click(app, "Abandon game")
+    _abandon(app, "higher_lower_game")
 
+    assert app.session_state["higher_lower_game"] is None
     assert app.session_state["higher_lower_set_1_file"]["text"] == HL_WORDS
     assert load_state().games == []
 
@@ -1236,7 +1237,7 @@ def test_name_one_more_timer_starts_again_after_ending_is_taken_back() -> None:
 
 def test_a_new_game_does_not_take_over_the_abandoned_one() -> None:
     app = _start_name_one_more(category="Rivers")
-    _click(app, "Abandon game")
+    _abandon(app, "name_one_more_game")
 
     app.text_input(key="name_one_more_round_1_category").set_value(
         "Car brands"
@@ -1589,6 +1590,58 @@ def test_map_points_places_without_position_are_looked_up(monkeypatch) -> None:
 
     assert not _errors(app)
     assert r"Germany\.csv: 2 places loaded." in [item.value for item in app.success]
+
+
+def _abandon(app: AppTest, game_key: str) -> AppTest:
+    # AppTest cannot click in an open dialog, so this does what it does.
+    app.session_state[game_key] = None
+    return app.run()
+
+
+@pytest.mark.parametrize(
+    ("start", "prefix", "game_key"),
+    [
+        (_start_higher_lower, "hl", "higher_lower_game"),
+        (_start_name_one_more, "nom", "name_one_more_game"),
+        (_start_map_points, "map", "map_points_game"),
+    ],
+)
+def test_abandoning_a_game_asks_first(start, prefix, game_key) -> None:
+    app = start()
+    game = app.session_state[game_key]
+
+    app.button(key=f"{prefix}_abandon").click().run()
+
+    assert not app.exception
+    assert "Keep playing" in [button.label for button in app.button]
+    assert app.session_state[game_key] == game
+
+
+def _abandon_dialog_content(module_name: str) -> None:
+    from importlib import import_module
+
+    from game_night.views.common import _abandon_dialog
+
+    module = import_module(f"game_night.views.{module_name}")
+    _abandon_dialog(module._abandon)
+
+
+@pytest.mark.parametrize(
+    ("button", "is_kept"),
+    [("Abandon game", False), ("Keep playing", True)],
+)
+@pytest.mark.parametrize(
+    "game_key",
+    ["higher_lower_game", "name_one_more_game", "map_points_game"],
+)
+def test_a_game_is_only_abandoned_when_confirmed(game_key, button, is_kept) -> None:
+    app = AppTest.from_function(_abandon_dialog_content, args=(game_key,))
+    app.session_state[game_key] = "running"
+    app.run()
+
+    _click(app, button)
+
+    assert app.session_state[game_key] == ("running" if is_kept else None)
 
 
 def test_map_points_download_is_named_after_the_round() -> None:
