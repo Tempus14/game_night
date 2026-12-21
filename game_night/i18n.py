@@ -302,7 +302,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "map.error_name": "The name is missing, or has no letters.",
         "map.error_number": (
-            "`{value}` is not a number. Use a dot or a comma as the decimal "
+            "\"{value}\" is not a number. Use a dot or a comma as the decimal "
             "separator, for example 52.52."
         ),
         "map.error_duplicate": "This place is already in line {line}.",
@@ -398,10 +398,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "{round} has no list of places and is not played."
         ),
         "map.error_lat_range": (
-            "`{value}` is not a latitude. It must be between -90 and 90."
+            "\"{value}\" is not a latitude. It must be between -90 and 90."
         ),
         "map.error_lon_range": (
-            "`{value}` is not a longitude. It must be between -180 and 180."
+            "\"{value}\" is not a longitude. It must be between -180 and 180."
         ),
         "map.lookup_offline": (
             "{file}: Some places have no position, and there is no internet "
