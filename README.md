@@ -71,7 +71,20 @@ Each view has its own module in `game_night/views/`. To add a game with the mode
 - Play Higher / Lower live in the app, with one word list per round.
 - Play Name One More live in the app, a sudden-death game with a turn timer.
 - Play Name the Map Point live in the app, on a map without names.
+- Continue a live game after reloading the page.
 - Switch the user interface between English and German.
+
+## Interrupted Games
+
+The games that are played live in the app are saved after every step, in
+`data/running/`. After reloading the page or restarting the app, the setup of
+the game offers to continue or discard the interrupted game, and the menu
+marks it as running. After continuing, the timer restarts for the current turn.
+
+Only one interrupted game is kept for each of the three live games. If it is
+continued in another window, the first window shows a warning and can no longer
+save the progress or the result. Files loaded in the setup and results that are
+being entered are lost on a reload.
 
 ## Higher / Lower
 
@@ -108,8 +121,8 @@ playing later is an advantage. They can be shuffled for every round instead.
 Each round gives evening-style points (`num_teams - rank`), and the sum decides
 the game. A value is only sent to the browser once it is revealed.
 
-The running game is kept while switching views, but not when the page is
-reloaded.
+The running game is kept while switching views and when the page is reloaded,
+see [Interrupted games](#interrupted-games).
 
 ## Name One More
 

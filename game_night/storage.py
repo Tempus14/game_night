@@ -71,14 +71,7 @@ def update_state(
 
 def save_state(state: AppState, path: Path = STATE_PATH) -> None:
     with _STATE_LOCK:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temp_path = path.with_suffix(".json.tmp")
-
-        with temp_path.open("w", encoding="utf-8") as file:
-            json.dump(state.to_dict(), file, indent=2)
-            file.write("\n")
-
-        temp_path.replace(path)
+        write_json(state.to_dict(), path)
 
         try:
             write_backup(path)
@@ -86,6 +79,18 @@ def save_state(state: AppState, path: Path = STATE_PATH) -> None:
             # The state is already saved. Raising would look like a failed save
             # and invite the user to save the same game twice.
             _LOGGER.warning("Could not write a backup", exc_info=True)
+
+
+def write_json(data: object, path: Path) -> None:
+    """Write a file in one go, so that it is never left half written."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.with_suffix(".json.tmp")
+
+    with temp_path.open("w", encoding="utf-8") as file:
+        json.dump(data, file, indent=2)
+        file.write("\n")
+
+    temp_path.replace(path)
 
 
 def write_backup(path: Path = STATE_PATH) -> Path | None:

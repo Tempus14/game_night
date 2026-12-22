@@ -6,6 +6,7 @@ no value is sent to the browser before it is revealed.
 
 from __future__ import annotations
 
+from functools import partial
 from html import escape
 
 import streamlit as st
@@ -30,14 +31,19 @@ from game_night.scoring import (
     ranking_from_scores,
     sum_round_scores,
 )
-from game_night.views.abandoning import abandon_button
 from game_night.views.common import (
     current_locale,
     plain,
     safe_hex_color,
     text,
 )
+from game_night.views.confirming import confirm
 from game_night.views.inputs import game_columns, round_selection
+from game_night.views.running import (
+    render_interrupted_game,
+    render_running_problem,
+    render_start,
+)
 from game_night.views.saving import save_game_result
 from game_night.views.scoreboard import render_compact_scoreboard
 
@@ -70,6 +76,7 @@ def _render_setup(state: AppState) -> None:
     form_column, scoreboard_column = game_columns(0.62, 0.38)
 
     with form_column:
+        render_interrupted_game(state, "higher_lower")
         st.caption(text("hl.setup_caption"))
         st.text_input(
             text("game.name"),
@@ -105,14 +112,14 @@ def _render_setup(state: AppState) -> None:
         # The leader plays first. Playing later is an advantage, because the
         # last team that is still in wins.
         team_order = [row.team_id for row in build_scoreboard(state)]
-        # A callback, so that the game is shown in the same run. It reads the
-        # inputs again: they may have changed together with the click.
-        st.button(
+        # Starting reads the inputs again: they may have changed together with
+        # the click.
+        render_start(
+            state,
+            "higher_lower",
             text("hl.start"),
-            type="primary",
+            partial(_start, team_order),
             disabled=bool(errors) or not has_sets,
-            on_click=_start,
-            args=(team_order,),
         )
 
     with scoreboard_column:
@@ -334,6 +341,8 @@ def _render_game(state: AppState, game: HigherLowerGame) -> None:
     if set(game.team_ids) != set(teams):
         st.warning(text("hl.teams_changed"))
 
+    render_running_problem("higher_lower")
+
     play_column, scoreboard_column = game_columns(0.62, 0.38)
 
     with play_column:
@@ -375,7 +384,10 @@ def _render_game(state: AppState, game: HigherLowerGame) -> None:
                 on_click=_undo,
                 args=(len(set_round.guesses),),
             )
-            abandon_button("hl", _abandon)
+            if st.button(text("hl.abandon"), key="hl_abandon"):
+                confirm("abandon", _abandon)
+
+            st.caption(text("hl.abandon_caption"))
 
     with scoreboard_column:
         render_compact_scoreboard(state)
@@ -606,6 +618,7 @@ def _save(state: AppState, game: HigherLowerGame) -> None:
         game_points=game_points,
         rounds=round_points,
         details={
+            "game_id": game.id,
             "team_order": game.order_mode,
             "higher_lower_sets": [
                 {**set_round.to_dict(), "name": _set_name(game, index)}

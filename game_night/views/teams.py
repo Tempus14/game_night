@@ -5,6 +5,7 @@ from dataclasses import replace
 import streamlit as st
 
 from game_night.models import AppState, Team
+from game_night.running_games import delete_all_running_games
 from game_night.theme import TEAM_COLORS
 from game_night.views.common import (
     StateChangeError,
@@ -137,6 +138,7 @@ def _apply_reset(choice: str) -> bool:
         return False
 
     finish_drafts(*GAME_MODES)
+    delete_all_running_games()
     return True
 
 

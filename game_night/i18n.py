@@ -20,6 +20,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.menu.name_one_more_game": "Name One More",
         "nav.menu.map_points_game": "Name the Map Point",
         "nav.menu.history": "Game history",
+        "nav.interrupted": "{name} (running)",
         "nav.scoreboard": "Scoreboard",
         "nav.teams": "Teams",
         "nav.simple_game": "Add Simple Game",
@@ -100,6 +101,39 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "game.teams_changed": (
             "The teams were changed in another window. Check the inputs and "
             "save again."
+        ),
+        "game.already_saved": (
+            "The result of this game has already been saved, probably in "
+            "another window. You can abandon the game here, the saved result "
+            "is kept."
+        ),
+        "game.continued_elsewhere": (
+            "This game was continued in another window, so its result is not "
+            "saved here. Finish it there, or reload this page to continue it "
+            "here with the progress from the other window."
+        ),
+        "running.title": "Interrupted game",
+        "running.found": (
+            "{name}: round {number} of {count}, last saved: {time}."
+        ),
+        "running.other_window": (
+            "If the game is still open in another window, continue it in only "
+            "one of them."
+        ),
+        "running.continue": "Continue",
+        "running.discard": "Discard",
+        "running.taken_over": (
+            "This game was continued or ended in another window. If it is "
+            "still running, continue playing only there. What you do here is "
+            "no longer saved."
+        ),
+        "running.unreadable": (
+            "The app cannot check at the moment whether a game is still "
+            "running. Try again in a moment."
+        ),
+        "running.save_failed": (
+            "The progress of this game cannot be saved at the moment. You can "
+            "go on playing, but do not reload the page."
         ),
         "game.invalid_ranking_input": "Invalid ranking input.",
         "game.invalid_round_input": "Invalid round input.",
@@ -486,6 +520,20 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "dialog.abandon_confirm": "Abandon game",
         "dialog.abandon_cancel": "Keep playing",
+        "dialog.discard_title": "Discard the interrupted game?",
+        "dialog.discard_warning": (
+            "The interrupted game will be lost and cannot be restored. No "
+            "result will be saved. The points from earlier games are kept."
+        ),
+        "dialog.discard_confirm": "Discard game",
+        "dialog.discard_cancel": "Keep it",
+        "dialog.replace_title": "Start a new game?",
+        "dialog.replace_warning": (
+            "There is an interrupted game. It will be lost when a new one "
+            "starts."
+        ),
+        "dialog.replace_confirm": "Start new game",
+        "dialog.replace_cancel": "Go back",
         "dialog.delete_game_title": "Remove Game History Entry",
         "dialog.delete_missing": "This game entry no longer exists.",
         "dialog.delete_question": (
@@ -502,11 +550,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dialog.reset_results": "Reset results and keep teams",
         "dialog.reset_all": "Reset whole session including teams",
         "dialog.reset_results_warning": (
-            "All game history and evening points will be removed. Teams stay "
-            "configured."
+            "All game history, all evening points and all running or "
+            "interrupted games will be removed. Teams stay configured."
         ),
         "dialog.reset_all_warning": (
-            "All teams, game history, and evening points will be removed."
+            "All teams, the game history, all evening points and all running "
+            "or interrupted games will be removed."
         ),
         "dialog.reset_none_info": "No saved data will be changed.",
         "dialog.apply_selection": "Apply selection",
@@ -583,6 +632,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.menu.name_one_more_game": "Einer geht noch",
         "nav.menu.map_points_game": "Kartenpunkte benennen",
         "nav.menu.history": "Spielverlauf",
+        "nav.interrupted": "{name} (läuft)",
         "nav.scoreboard": "Punktestand",
         "nav.teams": "Teams",
         "nav.simple_game": "Einfaches Spiel",
@@ -664,6 +714,40 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "game.teams_changed": (
             "Die Teams wurden in einem anderen Fenster geändert. Prüfe die "
             "Eingaben und speichere erneut."
+        ),
+        "game.already_saved": (
+            "Das Ergebnis dieses Spiels wurde schon gespeichert, vermutlich in "
+            "einem anderen Fenster. Du kannst das Spiel hier abbrechen, das "
+            "gespeicherte Ergebnis bleibt erhalten."
+        ),
+        "game.continued_elsewhere": (
+            "Dieses Spiel wurde in einem anderen Fenster fortgesetzt, deshalb "
+            "wird das Ergebnis hier nicht gespeichert. Spiele es dort zu Ende "
+            "oder lade diese Seite neu und setze es hier mit dem Stand aus dem "
+            "anderen Fenster fort."
+        ),
+        "running.title": "Unterbrochenes Spiel",
+        "running.found": (
+            "{name}: Runde {number} von {count}, zuletzt gespeichert: {time}."
+        ),
+        "running.other_window": (
+            "Falls das Spiel noch in einem anderen Fenster offen ist, spiele "
+            "nur in einem davon weiter."
+        ),
+        "running.continue": "Fortsetzen",
+        "running.discard": "Verwerfen",
+        "running.taken_over": (
+            "Dieses Spiel wurde in einem anderen Fenster fortgesetzt oder "
+            "beendet. Falls es noch läuft, spiele nur dort weiter. Was du "
+            "hier machst, wird nicht mehr gespeichert."
+        ),
+        "running.unreadable": (
+            "Die App kann gerade nicht prüfen, ob noch ein Spiel läuft. "
+            "Versuche es gleich noch einmal."
+        ),
+        "running.save_failed": (
+            "Der Stand dieses Spiels kann gerade nicht gespeichert werden. Du "
+            "kannst weiterspielen, aber lade die Seite nicht neu."
         ),
         "game.invalid_ranking_input": "Ungültige Platzierungseingabe.",
         "game.invalid_round_input": "Ungültige Rundeneingabe.",
@@ -1076,6 +1160,21 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "dialog.abandon_confirm": "Spiel abbrechen",
         "dialog.abandon_cancel": "Weiterspielen",
+        "dialog.discard_title": "Unterbrochenes Spiel verwerfen?",
+        "dialog.discard_warning": (
+            "Der Stand dieses Spiels geht verloren und lässt sich nicht "
+            "wiederherstellen. Es wird kein Ergebnis gespeichert. Die Punkte "
+            "aus früheren Spielen bleiben erhalten."
+        ),
+        "dialog.discard_confirm": "Spiel verwerfen",
+        "dialog.discard_cancel": "Behalten",
+        "dialog.replace_title": "Neues Spiel starten?",
+        "dialog.replace_warning": (
+            "Es gibt noch ein unterbrochenes Spiel. Es geht verloren, wenn du "
+            "ein neues startest."
+        ),
+        "dialog.replace_confirm": "Neues Spiel starten",
+        "dialog.replace_cancel": "Zurück",
         "dialog.delete_game_title": "Spielverlauf-Eintrag entfernen",
         "dialog.delete_missing": "Dieser Spieleintrag existiert nicht mehr.",
         "dialog.delete_question": (
@@ -1092,12 +1191,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dialog.reset_results": "Ergebnisse zurücksetzen und Teams behalten",
         "dialog.reset_all": "Ganze Sitzung inklusive Teams zurücksetzen",
         "dialog.reset_results_warning": (
-            "Der gesamte Spielverlauf und alle Abendpunkte werden entfernt. "
-            "Die Teams bleiben konfiguriert."
+            "Der gesamte Spielverlauf, alle Abendpunkte und alle laufenden "
+            "oder unterbrochenen Spiele werden entfernt. Die Teams bleiben "
+            "konfiguriert."
         ),
         "dialog.reset_all_warning": (
-            "Alle Teams, der gesamte Spielverlauf und alle Abendpunkte werden "
-            "entfernt."
+            "Alle Teams, der gesamte Spielverlauf, alle Abendpunkte und alle "
+            "laufenden oder unterbrochenen Spiele werden entfernt."
         ),
         "dialog.reset_none_info": "Gespeicherte Daten werden nicht geändert.",
         "dialog.apply_selection": "Auswahl anwenden",

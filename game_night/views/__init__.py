@@ -32,6 +32,7 @@ from game_night.views.name_one_more_game import (
     render_add_name_one_more_game_result,
 )
 from game_night.views.recovery import render_recovery
+from game_night.views.running import interrupted_pages, keep_running_games
 from game_night.views.scoreboard import render_live_scoreboard
 from game_night.views.simple_game import render_add_simple_game_result
 from game_night.views.styles import apply_styles
@@ -113,12 +114,30 @@ def run_app() -> None:
     st.logo(_logo(text("app.short_title")), size="large")
 
     state: AppState | None = None
+    read_error: OSError | None = None
+
+    try:
+        state = load_state()
+    except StateFileError:
+        # Explained below, once the navigation is drawn.
+        pass
+    except OSError as error:
+        read_error = error
+
+    interrupted = interrupted_pages(state) if state else set()
     pages = {
         page_id: st.Page(
-            # Runs after the state below is loaded.
             lambda page_id=page_id: PAGES[page_id].render(state),
-            title=text(page.label_key),
-            icon=page.icon,
+            title=(
+                text("nav.interrupted", name=text(page.label_key))
+                if page_id in interrupted
+                else text(page.label_key)
+            ),
+            icon=(
+                ":material/play_circle:"
+                if page_id in interrupted
+                else page.icon
+            ),
             # The URL stays the same in every language.
             url_path=page_id,
             default=page_id == DEFAULT_PAGE,
@@ -144,10 +163,13 @@ def run_app() -> None:
     _render_language_switch()
     discard_finished_drafts()
     keep_drafts(page_id)
+    keep_running_games()
 
-    try:
-        state = load_state()
-    except StateFileError:
+    if read_error is not None:
+        # Raised only now, so that the running games are saved before.
+        raise read_error
+
+    if state is None:
         render_recovery()
         return
 

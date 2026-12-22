@@ -2,13 +2,15 @@ import shutil
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
-from game_night import geo, storage
+from game_night import geo, running_games, storage, views
 from game_night.models import AppState, GameResult, Team
+from game_night.running_games import load_running_game, save_running_game
 from game_night.storage import BACKUP_DIR, STATE_PATH, load_state, save_state
-from game_night.views import map_points_game, saving
+from game_night.views import map_points_game, running, saving
 
 
 APP_PATH = Path(__file__).parent.parent / "app.py"
@@ -1632,10 +1634,10 @@ def test_inputs_are_sent_to_the_browser_after_abandoning() -> None:
 def _abandon_dialog_content(module_name: str) -> None:
     from importlib import import_module
 
-    from game_night.views.abandoning import _abandon_dialog
+    from game_night.views.confirming import _confirm_dialog
 
     module = import_module(f"game_night.views.{module_name}")
-    _abandon_dialog(module._abandon)
+    _confirm_dialog("abandon", module._abandon)
 
 
 @pytest.mark.parametrize(
@@ -1672,3 +1674,229 @@ def test_map_points_lines_that_cannot_be_read_are_explained() -> None:
         r"Germany: Germany\.csv, line 2: Found 2 columns. Write the name, "
         "latitude and longitude, or only the name."
     ]
+
+
+# Continuing interrupted games
+
+
+LIVE_GAMES = [
+    (_start_higher_lower, "higher_lower"),
+    (_start_name_one_more, "name_one_more"),
+    (_start_map_points, "map_points"),
+]
+
+
+@pytest.mark.parametrize(("start", "mode"), LIVE_GAMES)
+def test_a_running_game_can_be_continued_after_a_reload(start, mode) -> None:
+    game = start().session_state[f"{mode}_game"]
+
+    # A reloaded page starts without any session state.
+    app = _open(f"{mode}_game")
+    assert f"{mode}_game" not in app.session_state
+
+    _click(app, "Continue")
+
+    assert app.session_state[f"{mode}_game"] == game
+    # The map warns that the tests are offline.
+    assert not [item for item in app.warning if "internet" not in item.value]
+
+
+def test_a_continued_game_goes_on_and_is_saved_once() -> None:
+    first = _play_nom(_start_name_one_more(), "+x")
+    second = _open("name_one_more_game")
+    _click(second, "Continue")
+    assert len(_nom_round(second).turns) == 2
+
+    # The first window no longer changes the saved game.
+    _click(first, "✓ Valid")
+    assert any("another window" in item.value for item in first.warning)
+
+    _play_nom(second, "x")
+    _click(second, "End Game and Save Result")
+    assert len(load_state().games) == 1
+
+    _play_nom(first, "x")
+    _click(first, "End Game and Save Result")
+    assert any("already been saved" in error for error in _errors(first))
+    assert len(load_state().games) == 1
+    assert load_running_game("name_one_more") is None
+
+
+def test_hidden_values_are_not_shown_before_continuing() -> None:
+    _start_higher_lower()
+    app = _open("higher_lower_game")
+
+    shown = " ".join(
+        str(item.value) for item in [*app.markdown, *app.caption, *app.subheader]
+    )
+    assert "round 1 of 1" in shown
+    assert not any(word in shown for word in ("Everest", "K2", "8849", "8611"))
+
+
+def test_an_abandoned_game_cannot_be_continued() -> None:
+    app = _start_name_one_more()
+    assert load_running_game("name_one_more") is not None
+
+    _abandon(app, "name_one_more_game")
+
+    assert load_running_game("name_one_more") is None
+
+
+def test_starting_a_new_game_asks_before_replacing_an_interrupted_one() -> None:
+    game = _start_name_one_more().session_state["name_one_more_game"]
+    app = _open("name_one_more_game")
+
+    _click(app, "Start game")
+
+    assert "Start new game" in [button.label for button in app.button]
+    assert "name_one_more_game" not in app.session_state
+    assert load_running_game("name_one_more").game == game
+
+
+def test_discarding_an_interrupted_game_asks_first() -> None:
+    game = _start_name_one_more().session_state["name_one_more_game"]
+    app = _open("name_one_more_game")
+
+    _click(app, "Discard")
+
+    assert "Discard game" in [button.label for button in app.button]
+    assert load_running_game("name_one_more").game == game
+
+
+def test_a_game_that_was_saved_is_not_offered_again() -> None:
+    app = _play_nom(_start_name_one_more(), "xx")
+    game = app.session_state["name_one_more_game"]
+    _click(app, "End Game and Save Result")
+    # As if the app had stopped before the file was deleted.
+    save_running_game("name_one_more", game, "window")
+
+    app = _open("name_one_more_game")
+
+    assert "Continue" not in [button.label for button in app.button]
+
+
+def test_a_reset_removes_interrupted_games() -> None:
+    _start_name_one_more()
+
+    _click(_open_reset_dialog("results"), "Apply selection")
+
+    assert load_running_game("name_one_more") is None
+
+
+def test_the_game_goes_on_if_its_progress_cannot_be_saved(monkeypatch) -> None:
+    app = _start_name_one_more()
+
+    def fail(*args) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(running_games, "write_json", fail)
+    _click(app, "✓ Valid")
+
+    assert len(_nom_round(app).turns) == 1
+    assert any("cannot be saved" in item.value for item in app.warning)
+
+    monkeypatch.undo()
+    _click(app, "✓ Valid")
+
+    assert not app.warning
+    assert len(load_running_game("name_one_more").game.current_round.turns) == 2
+
+
+def test_an_outdated_window_cannot_save_the_result() -> None:
+    first = _play_nom(_start_name_one_more(), "x")
+    second = _open("name_one_more_game")
+    _click(second, "Continue")
+
+    _play_nom(first, "x")
+    _click(first, "End Game and Save Result")
+
+    assert any("continued in another window" in item for item in _errors(first))
+    assert load_state().games == []
+
+    _play_nom(second, "x")
+    _click(second, "End Game and Save Result")
+
+    assert len(load_state().games) == 1
+
+
+def test_an_outdated_setup_does_not_replace_a_running_game() -> None:
+    outdated = _open("name_one_more_game")
+    game = _start_name_one_more().session_state["name_one_more_game"]
+
+    _click(outdated, "Start game")
+
+    assert "name_one_more_game" not in outdated.session_state
+    assert "Continue" in [button.label for button in outdated.button]
+    assert load_running_game("name_one_more").game == game
+
+
+def test_a_game_from_before_a_code_change_can_still_be_continued() -> None:
+    app = _start_name_one_more()
+    # Streamlit loads changed modules again. Older objects then belong to a
+    # class that no longer exists.
+    app.session_state["name_one_more_game"] = object()
+    app.run()
+
+    assert "Continue" in [button.label for button in app.button]
+
+
+def test_the_menu_marks_an_interrupted_game(monkeypatch) -> None:
+    titles = []
+    page = st.Page
+
+    def record(*args, **kwargs):
+        titles.append(kwargs["title"])
+        return page(*args, **kwargs)
+
+    monkeypatch.setattr(st, "Page", record)
+    app = _start_name_one_more()
+    assert "Name One More" in titles
+    assert "Name One More (running)" not in titles
+
+    _open("scoreboard")
+    assert "Name One More (running)" in titles
+
+    titles.clear()
+    _abandon(app, "name_one_more_game")
+    assert "Name One More (running)" not in titles
+
+
+def _fail(*args, **kwargs) -> None:
+    raise PermissionError
+
+
+def test_a_result_is_saved_although_the_progress_never_was(monkeypatch) -> None:
+    _start_name_one_more()
+    app = _open("name_one_more_game")
+    monkeypatch.setattr(running_games, "write_json", _fail)
+    _click(app, "Continue")
+
+    _play_nom(app, "xx")
+    _click(app, "End Game and Save Result")
+
+    assert len(load_state().games) == 1
+
+
+def test_no_game_is_started_while_the_saved_one_cannot_be_read(monkeypatch) -> None:
+    game = _start_name_one_more().session_state["name_one_more_game"]
+    monkeypatch.setattr(running, "load_running_game", _fail)
+    app = _open("name_one_more_game")
+
+    _click(app, "Start game")
+
+    assert any("cannot check" in error for error in _errors(app))
+    assert "name_one_more_game" not in app.session_state
+    assert load_running_game("name_one_more").game == game
+
+
+def test_the_progress_is_saved_although_the_evening_cannot_be_read(
+    monkeypatch,
+) -> None:
+    app = _start_name_one_more()
+    monkeypatch.setattr(views, "load_state", _fail)
+
+    # Not with `_click`: the error is expected here.
+    next(item for item in app.button if item.label == "✓ Valid").click().run()
+
+    assert app.exception
+    assert len(load_running_game("name_one_more").game.current_round.turns) == 1
