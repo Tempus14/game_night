@@ -151,7 +151,7 @@ can use them.
 
 ## Name the Map Point
 
-In German the game is called "Kartenpunkte benennen". The map shows numbered
+In German the game is called "Ist das Minden?". The map shows numbered
 points without their names, and the teams in turn name them. A wrong answer or
 no answer in time puts the team out. The last team still in wins the round.
 Each round has one of two modes:
